@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+*.sqlite
+*.sqlite-journal
+*.sqlite-shm
+*.sqlite-wal
+keys/
+# Anchor build output (built in the separate Solana environment)
+target/
+.anchor/
+test-ledger/
+data/proofs/
+.DS_Store

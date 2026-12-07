@@ -1,0 +1,29 @@
+{
+  "name": "backr",
+  "private": true,
+  "type": "module",
+  "version": "0.0.0",
+  "description": "Personal commitment prediction markets on Solana devnet with batch auctions and evidence review.",
+  "packageManager": "pnpm@10.12.1",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "typecheck": "pnpm --filter @backr/shared build && pnpm --filter @backr/sdk build && pnpm -r --if-present typecheck && tsc -p scripts --noEmit",
+    "test": "pnpm -r --if-present test",
+    "dev": "pnpm --filter @backr/shared build && pnpm --filter @backr/sdk build && pnpm --filter @backr/api dev",
+    "build": "pnpm --filter @backr/shared build && pnpm --filter @backr/sdk build && pnpm --filter @backr/api build && pnpm --filter @backr/web build",
+    "faucet": "tsx --env-file-if-exists=.env scripts/faucet.ts",
+    "smoke": "tsx --env-file-if-exists=.env scripts/smoke.ts",
+    "bootstrap:devnet": "tsx --env-file-if-exists=.env scripts/bootstrap-devnet.ts",
+    "agents": "pnpm --parallel --filter '@backr/agent-*' start"
+  },
+  "devDependencies": {
+    "@backr/sdk": "workspace:*",
+    "@solana/spl-token": "^0.4.13",
+    "@solana/web3.js": "^1.98.2",
+    "@types/node": "^24.0.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.0"
+  }
+}
