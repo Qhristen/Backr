@@ -12,6 +12,7 @@ import { EngineService } from "./engine.service.js";
 import { ENTITIES } from "./entities.js";
 import { EventsService } from "./events.service.js";
 import { GroupsService } from "./groups.service.js";
+import { ResolverService } from "./resolver.service.js";
 import { StravaService } from "./strava.service.js";
 
 mkdirSync(dirname(config.dbPath), { recursive: true });
@@ -29,6 +30,6 @@ mkdirSync(dirname(config.dbPath), { recursive: true });
     TypeOrmModule.forFeature(ENTITIES),
   ],
   controllers: [ApiController],
-  providers: [EventsService, AiService, ChainService, EngineService, StravaService, CommitmentService, GroupsService, BotService],
+  providers: [EventsService, AiService, ChainService, EngineService, StravaService, CommitmentService, GroupsService, BotService, ResolverService],
 })
 export class AppModule {}

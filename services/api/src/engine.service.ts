@@ -139,7 +139,7 @@ export class EngineService implements OnModuleInit, OnModuleDestroy {
 
   // =================================================================== orders
 
-  private async checkCommitmentExposure(m: MarketEntity, wallet: string, qty: number) {
+  private async checkCommitmentExposure(m: MarketEntity, wallet: string, qty: number, side: Side) {
     if (m.templateId !== Template.COMMITMENT) return;
     const experienced = await this.calls.existsBy({ wallet });
     const cap = (experienced ? 200 : 50) * 1_000_000;
@@ -147,6 +147,29 @@ export class EngineService implements OnModuleInit, OnModuleDestroy {
     const open = await this.orders.findBy({ marketId: m.id, wallet, status: "open" });
     const exposure = (pos?.yesQty ?? 0) + (pos?.noQty ?? 0) + open.reduce((sum, o) => sum + o.qty, 0);
     if (exposure + qty > cap) throw new HttpishError(400, `Per-market cap is ${cap / 1e6} shares for this wallet`);
+    if (side === SIDE_NO) {
+      const left = this.noCap(m) - (await this.noExposure(m.id));
+      if (qty > left) {
+        throw new HttpishError(400, `NO is capped at the creator's stake. ${formatShares(Math.max(0, left))} NO shares are left in this market`);
+      }
+    }
+  }
+
+  /**
+   * Total NO shares allowed in a commitment market (micro-shares). Each share pays at most 1 USDC, so
+   * capping NO at the creator's stake means a creator can never earn more by failing on purpose
+   * (through any number of wallets) than the stake they forfeit.
+   */
+  noCap(m: Pick<MarketEntity, "creatorStake" | "evidenceSource">): number {
+    const stake = m.creatorStake ?? 0;
+    return Math.floor(m.evidenceSource === "manual" ? stake * config.manualNoCapRatio : stake);
+  }
+
+  /** NO shares held (after auto-merge) plus NO shares in open orders. */
+  async noExposure(marketId: string): Promise<number> {
+    const held = await this.positions.sum("noQty", { marketId });
+    const pending = await this.orders.sum("qty", { marketId, status: "open", side: SIDE_NO });
+    return (held ?? 0) + (pending ?? 0);
   }
 
   /** Validate an order and compute its round/nonce/escrow (no state change). */
@@ -166,7 +189,7 @@ export class EngineService implements OnModuleInit, OnModuleDestroy {
       throw new HttpishError(400, `qty must be 1..${config.maxQtyPerOrder} micro-shares`);
     }
     if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(req.wallet)) throw new HttpishError(400, "invalid wallet address");
-    await this.checkCommitmentExposure(m, req.wallet, req.qty);
+    await this.checkCommitmentExposure(m, req.wallet, req.qty, req.side === "YES" ? SIDE_YES : SIDE_NO);
     if (m.status === "open" && m.roundOrders > 0 && m.roundEndsAt != null && now >= m.roundEndsAt) {
       throw new HttpishError(409, "Round is clearing — try again in a moment");
     }
@@ -203,7 +226,7 @@ export class EngineService implements OnModuleInit, OnModuleDestroy {
       if (m.templateId === Template.COMMITMENT && m.creator === intent.wallet && intent.side === SIDE_NO) {
         throw new HttpishError(403, "Creators cannot trade against their own commitments");
       }
-      await this.checkCommitmentExposure(m, intent.wallet, intent.qty);
+      await this.checkCommitmentExposure(m, intent.wallet, intent.qty, intent.side);
       const now = Date.now();
       if (m.templateId === Template.COMMITMENT && now >= m.closeAt) throw new HttpishError(409, "Commitment deadline has passed");
       if (m.currentRound !== intent.round || (m.roundOrders > 0 && m.roundEndsAt != null && now >= m.roundEndsAt)) {
@@ -300,14 +323,10 @@ export class EngineService implements OnModuleInit, OnModuleDestroy {
                 await this.markets.save(m);
               }
               if (m.templateId === Template.COMMITMENT && m.status === "closed" && m.reviewStatus === "tracking") {
+                // The resolver agent (resolver.service.ts) does the slow AI checks outside this lock.
                 const proof = await this.commitmentProofs.findOne({ where: { marketId: m.id }, order: { createdAt: "DESC" } });
-                m.reviewStatus = proof ? "under_review" : "awaiting_proof";
-                if (proof) {
-                  const assessment = await this.ai.assessCommitment(m.goal!, m.target!, m.unit!, m.evidenceRule!, `${proof.value} ${m.unit}. ${proof.note}. Link: ${proof.evidenceUrl ?? "none"}`);
-                  m.aiVerdict = assessment.verdict;
-                  m.aiReason = assessment.reason;
-                  m.aiConfidence = assessment.confidence;
-                }
+                if (m.evidenceSource === "webpage") m.reviewStatus = "resolving";
+                else m.reviewStatus = proof ? (m.evidenceSource === "strava" ? "under_review" : "resolving") : "awaiting_proof";
                 await this.markets.save(m);
               }
             } else if (m.status === "open" && m.roundOrders > 0 && m.roundEndsAt != null && now >= m.roundEndsAt) {
@@ -459,7 +478,12 @@ export class EngineService implements OnModuleInit, OnModuleDestroy {
   // =================================================================== resolution
 
   async proposeCommitmentResult(marketId: string, outcome: "YES" | "NO" | "VOID", reason: string, evidenceRaw: string) {
-    return this.withLock(async () => {
+    return this.withLock(() => this.proposeCommitmentResultInner(marketId, outcome, reason, evidenceRaw));
+  }
+
+  /** Same as proposeCommitmentResult, for callers that already hold the engine lock. */
+  async proposeCommitmentResultInner(marketId: string, outcome: "YES" | "NO" | "VOID", reason: string, evidenceRaw: string, by: "reviewer" | "agent" = "reviewer") {
+    {
       const m = await this.markets.findOneBy({ id: marketId });
       if (!m || m.templateId !== Template.COMMITMENT) throw new HttpishError(404, "Commitment not found");
       if (m.status === "open" || m.status === "proposed") throw new HttpishError(409, "Trading must close first");
@@ -493,18 +517,18 @@ export class EngineService implements OnModuleInit, OnModuleDestroy {
       m.reviewStatus = "resolved";
       m.finalizeAt = this.chain.enabled && m.proposedAt ? m.proposedAt + config.disputeSecs * 1000 : Date.now() + this.disputeMs;
       await this.markets.save(m);
-      await this.addActivity("result_proposed", `Result proposed: ${outcome}. ${reason}`, { marketId: m.id, wallet: m.creator });
+      await this.addActivity("result_proposed", `${by === "agent" ? "🤖 Agent proposed" : "Result proposed"}: ${outcome}. ${reason}`, { marketId: m.id, wallet: m.creator, isAgent: by === "agent" });
       this.events.emit({ type: "market", marketId: m.id });
       return this.marketDto(m);
-    });
+    }
   }
 
   async challengeCommitment(marketId: string, wallet: string, reason: string) {
     return this.withLock(async () => {
       const m = await this.markets.findOneBy({ id: marketId });
       if (!m || m.templateId !== Template.COMMITMENT) throw new HttpishError(404, "Commitment not found");
-      if (m.status !== "result_proposed" || !m.finalizeAt || Date.now() >= m.finalizeAt) throw new HttpishError(409, "Dispute window is closed");
       if (m.disputeBy) throw new HttpishError(409, "This result is already disputed");
+      if (m.status !== "result_proposed" || !m.finalizeAt || Date.now() >= m.finalizeAt) throw new HttpishError(409, "Dispute window is closed");
       const bond = this.chain.enabled ? 0 : 5_000_000;
       const w = await this.wallet(wallet);
       if (w.balance < bond) throw new HttpishError(402, "Dispute requires 5 test USDC");
@@ -527,25 +551,24 @@ export class EngineService implements OnModuleInit, OnModuleDestroy {
     m.disputeBond = 0;
   }
 
-  private async settleCreatorStake(m: MarketEntity, outcome: "YES" | "NO" | "VOID", positions: PositionEntity[]) {
+  /**
+   * YES or VOID returns the stake to the creator. NO forfeits it to the treasury: if it went to NO
+   * holders, a creator holding NO through another wallet would get their own stake back and could
+   * fail on purpose for free.
+   */
+  private async settleCreatorStake(m: MarketEntity, outcome: "YES" | "NO" | "VOID", _positions: PositionEntity[]) {
     if (!m.creator || !m.creatorStake || m.stakeSettled || this.chain.enabled) return;
-    if (outcome === "NO") {
-      const winners = positions.filter((p) => p.noQty > 0);
-      const total = winners.reduce((n, p) => n + p.noQty, 0);
-      if (total > 0) {
-        let paid = 0;
-        for (let i = 0; i < winners.length; i++) {
-          const p = winners[i]!;
-          const amount = i === winners.length - 1 ? m.creatorStake - paid : Math.floor((m.creatorStake * p.noQty) / total);
-          paid += amount;
-          await this.wallets.increment({ wallet: p.wallet }, "balance", amount);
-          p.received += amount;
-          await this.positions.save(p);
-        }
-      } else await this.wallets.increment({ wallet: m.creator }, "balance", m.creatorStake);
-    } else await this.wallets.increment({ wallet: m.creator }, "balance", m.creatorStake);
+    if (outcome === "NO") await this.creditTreasury(m.creatorStake);
+    else await this.wallets.increment({ wallet: m.creator }, "balance", m.creatorStake);
     m.stakeSettled = true;
-    await this.addActivity("finalized", outcome === "NO" ? `Creator stake distributed after NO: ${(m.creatorStake / 1e6).toFixed(2)} test USDC` : `Creator stake returned: ${(m.creatorStake / 1e6).toFixed(2)} test USDC`, { marketId: m.id, wallet: m.creator });
+    await this.addActivity("finalized", outcome === "NO" ? `Creator stake forfeited to the treasury after NO: ${(m.creatorStake / 1e6).toFixed(2)} test USDC` : `Creator stake returned: ${(m.creatorStake / 1e6).toFixed(2)} test USDC`, { marketId: m.id, wallet: m.creator });
+  }
+
+  /** Sim mode: fees and forfeited stakes accrue to a treasury wallet so the ledger always balances. */
+  private async creditTreasury(amount: number) {
+    if (this.chain.enabled || amount <= 0) return;
+    await this.wallet(config.treasuryWallet);
+    await this.wallets.increment({ wallet: config.treasuryWallet }, "balance", amount);
   }
 
   private async finalizeInner(m: MarketEntity) {
@@ -562,9 +585,11 @@ export class EngineService implements OnModuleInit, OnModuleDestroy {
     const winners = positions.filter((p) => (outcome === SIDE_YES ? p.yesQty : p.noQty) > 0);
     await this.chain.redeemAll(m.id, winners.map((p) => p.wallet), false);
     let paid = 0;
+    let fees = 0;
     const now = Date.now();
     for (const p of positions) {
-      const { gross, net } = redeemAmounts(p, outcome, config.feeBps);
+      const { gross, net, fee } = redeemAmounts(p, outcome, config.feeBps);
+      fees += gross > 0 ? fee : 0;
       // the call = the side held at settlement (after auto-merge only one side is left)
       if (p.yesQty !== p.noQty) {
         const side = p.yesQty > p.noQty ? SIDE_YES : SIDE_NO;
@@ -594,6 +619,7 @@ export class EngineService implements OnModuleInit, OnModuleDestroy {
       p.yesQty = p.noQty = p.yesCost = p.noCost = 0;
       await this.positions.save(p);
     }
+    await this.creditTreasury(fees);
     await this.markets.save(m);
     await this.addActivity(
       "finalized",
@@ -663,6 +689,14 @@ export class EngineService implements OnModuleInit, OnModuleDestroy {
       ...(m.templateId === Template.COMMITMENT && m.creator ? { commitment: {
         creator: m.creator,
         category: m.category ?? "Other",
+        marketClass: m.marketClass ?? 1,
+        resolveBy: m.resolveBy ?? m.closeAt,
+        resolutionUrl: m.resolutionUrl ?? null,
+        resolutionCriteria: m.resolutionCriteria ?? null,
+        entityUrl: m.entityUrl ?? null,
+        challengeCode: m.challengeCode ?? null,
+        noCap: this.noCap(m),
+        aiEvidence: m.aiEvidence ?? null,
         goal: m.goal ?? "",
         target: m.target ?? 0,
         unit: m.unit ?? "",
