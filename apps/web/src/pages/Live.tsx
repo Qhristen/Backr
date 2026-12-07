@@ -6,11 +6,11 @@ import { PriceChart } from "../components/charts";
 import { MarketCard, signedUsd, StatusPill, usd } from "../components/ui";
 import { useBackrWallet } from "../wallet";
 
-const categories: Array<CommitmentCategory | "All categories"> = ["All categories", "Fitness", "Learning", "Building", "Creative", "Other"];
+const categories: Array<CommitmentCategory | "All categories"> = ["All categories", "Fitness", "Learning", "Building", "Gaming", "Creative", "Other"];
 const starters = [
-  { category: "Fitness", goal: "Complete 10 training runs this month", target: "10 runs", code: "fitness" },
-  { category: "Learning", goal: "Finish 20 hours of language practice", target: "20 hours", code: "learning" },
-  { category: "Building", goal: "Ship a public beta of my project", target: "1 release", code: "building" },
+  { category: "Gaming", goal: "Beat the final boss of my current game", target: "AI video check", code: "gaming", prompt: "I'll beat the final boss of the game I'm playing by Sunday, on video" },
+  { category: "Building", goal: "Place top 6 in a hackathon", target: "AI results-page check", code: "building", prompt: "I'm going to place top 6 in the Solana perps and prediction markets hackathon" },
+  { category: "Fitness", goal: "Complete 10 training runs this month", target: "Strava or video", code: "fitness", prompt: "I'll complete 10 training runs this month" },
 ];
 
 function FeaturedMarket({ market }: { market: MarketDto }) {
@@ -94,7 +94,7 @@ export function Live() {
       </div>
       {error && <p className="err">{(error as Error).message}</p>}
       {isLoading && <p className="muted">Loading markets...</p>}
-      {!isLoading && filtered.length === 0 && (!markets?.some((m) => m.commitment) && !query && category === "All categories" && status === "Open" ? <div className="starter-section"><div className="feed-heading"><div><h2>Start with a clear goal</h2><p className="muted small">These examples fill the creation form. They are not live markets.</p></div></div><div className="market-grid">{starters.map((item) => <Link className="starter-tile" key={item.code} to={`/create?template=${item.code}`}><span className={`category-tag category-${item.category.toLowerCase()}`}>{item.category}</span><h3>{item.goal}</h3><p>{item.target} to verify</p><span className="starter-link">Use this example</span></Link>)}</div></div> : <div className="feed-empty"><h3>No commitments match these filters.</h3><p>Try a different filter or create a measurable goal.</p><Link className="btn primary" to="/create">Create commitment</Link></div>)}
+      {!isLoading && filtered.length === 0 && (!markets?.some((m) => m.commitment) && !query && category === "All categories" && status === "Open" ? <div className="starter-section"><div className="feed-heading"><div><h2>Start with a clear goal</h2><p className="muted small">Pick one to see how the agent turns a sentence into a market. They are not live markets.</p></div></div><div className="market-grid">{starters.map((item) => <Link className="starter-tile" key={item.code} to={`/create?template=${item.code}&prompt=${encodeURIComponent(item.prompt)}`}><span className={`category-tag category-${item.category.toLowerCase()}`}>{item.category}</span><h3>{item.goal}</h3><p>{item.target}</p><span className="starter-link">Use this example</span></Link>)}</div></div> : <div className="feed-empty"><h3>No commitments match these filters.</h3><p>Try a different filter or create a measurable goal.</p><Link className="btn primary" to="/create">Create commitment</Link></div>)}
       <div className="market-grid">{filtered.slice(0, showAll ? undefined : 9).map((m) => <MarketCard key={m.id} m={m} />)}</div>
       {filtered.length > 9 && !showAll && <div className="load-more"><button className="btn primary" onClick={() => setShowAll(true)}>See all markets</button></div>}
     </div>

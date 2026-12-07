@@ -4,6 +4,8 @@ import { type ActivityDto, type MarketDto, displayPrices, formatShares, formatUs
 import { useActivity, useWalletInfo } from "../api";
 import { useBackrWallet } from "../wallet";
 
+const VERIFY_TAG: Record<string, string> = { video: "🎥 AI video check", webpage: "🌐 AI results check", strava: "Strava" };
+
 export function useNow(ms = 500) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
@@ -53,7 +55,7 @@ export function MarketCard({ m }: { m: MarketDto }) {
     const progress = Math.min(100, Math.max(0, c.target ? (c.progress / c.target) * 100 : 0));
     return (
       <Link to={`/m/${encodeURIComponent(m.id)}`} className="market-tile">
-        <div className="tile-top"><span className={`category-tag category-${c.category.toLowerCase()}`}>{c.category}</span><StatusPill status={m.status} outcome={m.outcome} /></div>
+        <div className="tile-top"><span className="row tile-tags"><span className={`category-tag category-${c.category.toLowerCase()}`}>{c.category}</span>{c.evidenceSource !== "manual" && <span className="verify-tag" title="How the result is checked">{VERIFY_TAG[c.evidenceSource] ?? c.evidenceSource}</span>}</span><StatusPill status={m.status} outcome={m.outcome} /></div>
         <h3>{m.question}</h3>
         <p className="tile-creator">By {c.creator.slice(0, 4)}...{c.creator.slice(-4)} <span>·</span> Due {new Date(m.closeAt).toLocaleDateString([], { month: "short", day: "numeric" })}</p>
         <div className="tile-progress"><div className="row between small"><span>Progress</span><b>{c.progress} / {c.target} {c.unit}</b></div><div className="progress-track"><span style={{ width: `${progress}%` }} /></div></div>

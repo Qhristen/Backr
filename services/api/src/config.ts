@@ -36,9 +36,23 @@ export const config = {
   dustBuffer: num(env.DUST_BUFFER, 10_000),
   faucetAmount: num(env.FAUCET_USDC, 100) * 1_000_000,
 
+  /** shortest allowed time from publishing to trading close (lower it for demos) */
+  minDeadlineSecs: num(env.MIN_DEADLINE_SECS, 3600),
+  /** minimum creator stake in base units; outstanding NO shares are capped by the stake */
+  minCreatorStake: num(env.MIN_CREATOR_STAKE, 5) * 1_000_000,
+  /** NO cap as a fraction of the stake for markets that only a human can review */
+  manualNoCapRatio: num(env.MANUAL_NO_CAP_RATIO, 0.5),
+  /** sim-mode wallet that receives fees and forfeited stakes */
+  treasuryWallet: env.SIM_TREASURY_WALLET ?? "Backr1Treasury1111111111111111111111111111",
+
   ai: {
-    enabled: !!(env.ANTHROPIC_API_KEY || env.ANTHROPIC_AUTH_TOKEN),
-    model: env.ANTHROPIC_MODEL ?? "claude-opus-5-5",
+    apiKey: env.GEMINI_API_KEY || env.GOOGLE_API_KEY || "",
+    enabled: !!(env.GEMINI_API_KEY || env.GOOGLE_API_KEY),
+    model: env.GEMINI_MODEL ?? "gemini-3.8-flash",
+    /** the agent proposes a result itself at or above this confidence */
+    autoResolveConfidence: num(env.AI_AUTO_RESOLVE_CONFIDENCE, 0.8),
+    /** how often the agent re-checks a results page while waiting for it (seconds) */
+    recheckSecs: num(env.AI_RECHECK_SECS, 300),
   },
 
   strava: {

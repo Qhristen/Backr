@@ -17,7 +17,7 @@ const NAV: [string, string][] = [
   ["/portfolio", "Portfolio"],
   ["/leaderboard", "Leaderboard"],
 ];
-const CATEGORIES = ["All commitments", "Fitness", "Learning", "Building", "Creative", "Other"] as const;
+const CATEGORIES = ["All commitments", "Fitness", "Learning", "Building", "Gaming", "Creative", "Other"] as const;
 
 export function App() {
   useLiveUpdates();
