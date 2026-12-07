@@ -1,0 +1,37 @@
+{
+  "name": "@backr/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Backr API: commitments, proof review, batch auctions, wallets, and Telegram links",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node --env-file-if-exists=../../.env dist/main.js",
+    "dev": "tsc -p tsconfig.json && node --env-file-if-exists=../../.env dist/main.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "TSX_TSCONFIG_PATH=tsconfig.json ../../node_modules/.bin/tsx --test src/strava.service.test.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "latest",
+    "@nestjs/common": "^11.1.0",
+    "@nestjs/core": "^11.1.0",
+    "@nestjs/platform-express": "^11.1.0",
+    "@nestjs/typeorm": "^11.0.0",
+    "@backr/sdk": "workspace:*",
+    "@backr/shared": "workspace:*",
+    "@solana/spl-token": "^0.4.13",
+    "@solana/web3.js": "^1.98.2",
+    "better-sqlite3": "^12.2.0",
+    "bs58": "^6.0.0",
+    "grammy": "^1.37.0",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "tweetnacl": "^1.0.3",
+    "typeorm": "^0.3.25"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0",
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0"
+  }
+}
