@@ -1,9 +1,9 @@
 /**
  * Resolver agent. After trading closes it gathers evidence for each commitment market and, when it is
- * confident, proposes the result itself (the dispute window and human review still apply):
- *  - webpage: reads the public results page until the result appears or `resolveBy` passes
- *  - video:   samples frames from the creator's video and checks the goal and the challenge code
- *  - manual:  suggests a verdict (images via vision, text otherwise) but leaves the decision to a reviewer
+ * confident and the market is independently verified, proposes the result itself (the dispute window still applies):
+ *  - webpage: reads the public results page until the result appears or `resolveBy` passes; proposes itself
+ *  - video:   watches the creator's video and checks the goal and the challenge code; a human confirms
+ *  - manual:  suggests a verdict (images via vision, text otherwise); a human confirms
  * AI calls run outside the engine lock so trading never waits on them.
  */
 import { createHash } from "node:crypto";
@@ -57,9 +57,9 @@ export class ResolverService implements OnModuleInit, OnModuleDestroy {
       for (const m of due) {
         try {
           if (m.reviewStatus === "awaiting_proof") {
-            // No proof by the results deadline: the agent proposes NO for agent-checked markets.
+            // No proof by the results deadline: hand the market to a reviewer.
             if (m.evidenceSource === "video" && now >= (m.resolveBy ?? m.closeAt)) {
-              await this.apply(m.id, null, { kind: "propose", outcome: "NO", reason: "No video proof was submitted before the results deadline." });
+              await this.apply(m.id, { verdict: "NO", reason: "No video proof was submitted before the results deadline.", confidence: 1, evidence: "", codeSeen: false, snapshot: "" }, { kind: "review" });
             }
             continue;
           }
@@ -127,10 +127,8 @@ export class ResolverService implements OnModuleInit, OnModuleDestroy {
       return { assessment: { verdict: "INCONCLUSIVE", reason: "No proof submitted.", confidence: 0, evidence: "", codeSeen: false, snapshot: "" }, decision: { kind: "review" } };
     }
 
-    // Only AI-checked video markets settle without a reviewer; manual proof always goes to a human.
-    if (m.evidenceSource === "video" && video && (a.verdict === "YES" ? a.codeSeen : a.verdict === "NO") && this.confident(a)) {
-      return { assessment: a, decision: { kind: "propose", outcome: a.verdict as "YES" | "NO", reason: a.reason } };
-    }
+    // Creator evidence (video, images, reports) never settles without a human: the creator made the only
+    // evidence, so a deliberate failure looks like a real one. The agent's verdict goes to the review queue.
     return { assessment: a, decision: { kind: "review" } };
   }
 

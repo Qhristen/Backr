@@ -50,7 +50,7 @@ export function GroupPage() {
   if (!group)
     return (
       <div className="page prose">
-        <div className="page-title"><span className="eyebrow">Community</span><h1>Your group</h1></div>
+        <div className="page-title"><h1>Your group</h1></div>
         <section className="card">
         <p>
           Add the bot to your Telegram group to share commitment markets and trade links. Group members can compare settled calls here.
@@ -62,7 +62,7 @@ export function GroupPage() {
   if (error) return <div className="page err">{(error as Error).message}</div>;
   return (
     <div className="page">
-      <div className="page-title"><span className="eyebrow">Community</span><h1>{data?.title ?? group.title ?? "Your group"}</h1>
+      <div className="page-title"><h1>{data?.title ?? group.title ?? "Your group"}</h1>
       <p className="muted small">
         {data ? `${data.members} player${data.members === 1 ? "" : "s"}` : "…"} · a call is the side you hold when a market settles. Ranked by
         calls right, then P&amp;L.
@@ -72,7 +72,7 @@ export function GroupPage() {
       <h2>All time</h2>
       <Table rows={data?.allTime ?? []} me={address} />
       <p className="small">
-        <Link to="/">See open markets →</Link>
+        <Link to="/markets">See open markets</Link>
       </p>
     </div>
   );

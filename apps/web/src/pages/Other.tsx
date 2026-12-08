@@ -18,7 +18,7 @@ export function Portfolio() {
   if (!address)
     return (
       <div className="page">
-        <div className="page-title"><span className="eyebrow">Your account</span><h1>Portfolio</h1><p>Track your orders, positions, and commitment stakes.</p></div>
+        <div className="page-title"><h1>Portfolio</h1><p>Track your orders, positions, and commitment stakes.</p></div>
         <section className="card empty-panel"><h2>Connect a wallet to see your portfolio</h2><p>Your positions and trade history will appear here.</p><Link className="btn primary" to="/wallet">Create or connect a wallet</Link></section>
       </div>
     );
@@ -27,7 +27,7 @@ export function Portfolio() {
   const heldStakes = (markets ?? []).filter((m) => m.commitment?.creator === address && !["finalized", "voided", "expired"].includes(m.status)).reduce((sum, m) => sum + (m.commitment?.stake ?? 0), 0);
   return (
     <div className="page">
-      <div className="page-title"><span className="eyebrow">Your account</span><h1>Portfolio</h1><p>Track your orders, positions, and commitment stakes.</p></div>
+      <div className="page-title"><h1>Portfolio</h1><p>Track your orders, positions, and commitment stakes.</p></div>
       <section className="account-overview">
         <div className="overview-cell"><span>Available funds</span><strong>{usd(w?.usdc ?? 0)}</strong></div>
         <div className="overview-cell"><span>Total P&amp;L</span><strong className={total >= 0 ? "ok" : "err"}>{signedUsd(total)}</strong></div>
@@ -117,7 +117,7 @@ export function Leaderboard() {
   const rows = [...data.humans, ...data.agents].sort((a, b) => b.pnl - a.pnl);
   return (
     <div className="page">
-      <div className="page-title"><span className="eyebrow">Community</span><h1>Leaderboard</h1><p>Performance across settled commitment markets.</p></div>
+      <div className="page-title"><h1>Leaderboard</h1><p>Performance across settled commitment markets.</p></div>
       <div className="versus">
         <div className="card">
           <div className="muted small">People</div>
@@ -167,7 +167,7 @@ export function Agents() {
   const { data } = useAgents();
   return (
     <div className="page">
-      <div className="page-title"><span className="eyebrow">Market participants</span><h1>Trading agents</h1><p>
+      <div className="page-title"><h1>Trading agents</h1><p>
         Agents are labelled wallets that trade through the public SDK. They use the same batch auctions and order limits as everyone else.
       </p></div>
       <div className="grid">
@@ -217,7 +217,7 @@ export function WalletPage() {
   const [showSecret, setShowSecret] = useState(false);
   return (
     <div className="page">
-      <div className="page-title"><span className="eyebrow">Your account</span><h1>Wallet</h1><p>
+      <div className="page-title"><h1>Wallet</h1><p>
         Network: Solana {cfg?.cluster ?? "devnet"} ({cfg?.mode === "sim" ? "simulation ledger" : "on-chain"}) · test USDC only. The app pays
         the network fees.
       </p></div>
@@ -288,18 +288,18 @@ export function HowItWorks() {
   const secs = cfg?.roundSecs ?? 60;
   return (
     <div className="page prose">
-      <div className="page-title"><span className="eyebrow">The process</span><h1>How Backr works</h1><p>You set a target and submit proof. A reviewer confirms the result.</p></div>
+      <div className="page-title"><h1>How Backr works</h1><p>You stake on your own goal and others trade the outcome. The agent and a reviewer check the result.</p></div>
       <div className="how-grid">
       <section className="card"><span className="guidance-number">01</span><h3>Set a measurable goal</h3>
-      <p>Write a goal, a numeric target, a deadline, and a rule for proof. The question builder can suggest wording when AI is configured. You approve the question before signing it with your wallet.</p>
+      <p>Type or speak the challenge. The agent drafts a YES/NO question, the dates and how the result is checked. You edit it, set your stake and sign with your wallet. Markets about other people are refused.</p>
       </section><section className="card"><span className="guidance-number">02</span><h3>Trade in {secs} second rounds</h3>
       <p>Wallets place YES or NO limit orders. Each round clears at one price. Unmatched amounts return to the wallet. A market maker can quote both sides through the same public SDK. Creators cannot buy NO on their own market.</p>
-      </section><section className="card"><span className="guidance-number">03</span><h3>Report progress and submit proof</h3>
-      <p>The creator posts progress and an HTTPS evidence link. The app records each report. After the deadline, AI can suggest a verdict from the submitted text. It cannot verify an external account or a link.</p>
-      </section><section className="card"><span className="guidance-number">04</span><h3>Human review and disputes</h3>
-      <p>A reviewer checks the proof and proposes YES, NO, or VOID. The result carries a SHA-256 hash of the evidence record. A signed dispute pauses settlement in simulation mode. The reviewer must decide within the on-chain dispute window in Solana mode.</p>
+      </section><section className="card"><span className="guidance-number">03</span><h3>Check the result</h3>
+      <p>Independently verified markets use a public results page or Strava. The agent reads the results page and proposes the result itself. Creator evidence markets use the creator's own video or report. The agent checks it, including the challenge code, and a reviewer confirms. Creator evidence markets cap NO at half the stake.</p>
+      </section><section className="card"><span className="guidance-number">04</span><h3>Disputes</h3>
+      <p>Every proposed result carries a SHA-256 hash of the evidence record. Traders can dispute it. A signed dispute pauses settlement in simulation mode. The reviewer must decide within the on-chain dispute window in Solana mode.</p>
       </section><section className="card"><span className="guidance-number">05</span><h3>Payouts</h3>
-      <p>Winning shares pay $1 less a {((cfg?.feeBps ?? 200) / 100).toFixed(0)}% fee after the {cfg?.disputeSecs ?? 120} second dispute window. Voided markets refund positions. In simulation mode, a creator stake returns on YES or VOID and goes to NO holders on NO.</p>
+      <p>Winning shares pay $1 less a {((cfg?.feeBps ?? 200) / 100).toFixed(0)}% fee after the {cfg?.disputeSecs ?? 120} second dispute window. Voided markets refund positions. In simulation mode, a creator stake returns on YES or VOID and goes to the treasury on NO.</p>
       </section></div>
       <p className="muted small">Devnet and test USDC only. Creator stake escrow, external proof integrations, and fiat payments are not part of the on-chain program yet.</p>
     </div>

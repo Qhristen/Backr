@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { COMMITMENT_CATEGORIES, type CommitmentCategory, type CommitmentDraft, type CommitmentEvidenceSource, formatUsdc } from "@backr/sdk";
+import { COMMITMENT_CATEGORIES, type CommitmentCategory, type CommitmentDraft, type CommitmentEvidenceSource, formatUsdc, trustLevel } from "@backr/sdk";
 import { api, useConfig, useWalletInfo } from "../api";
 import { useBackrWallet } from "../wallet";
 import { useToast } from "../toast";
+import { SOURCE_LABEL, TrustBadge } from "../components/ui";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 /** ms → value for <input type="datetime-local"> in the viewer's time zone */
@@ -27,17 +28,11 @@ const PROMPT_EXAMPLES = [
   "I'll ship the public beta of my app before the end of the month",
 ];
 
-const SOURCE_LABEL: Record<CommitmentEvidenceSource, string> = {
-  video: "AI video check",
-  webpage: "AI results-page check",
-  strava: "Strava activities",
-  manual: "Manual review",
-};
 const SOURCE_HELP: Record<CommitmentEvidenceSource, string> = {
-  video: "After trading closes you upload a video. The agent checks the goal and that your challenge code is visible, then proposes the result. Traders can still dispute it.",
+  video: "After trading closes you upload a video. The agent checks the goal and your challenge code, and a reviewer confirms the result. NO is capped at half your stake.",
   webpage: "The agent reads the results page after trading closes and proposes the result once it is published. Traders can still dispute it.",
   strava: "Runs recorded on Strava between publishing and the deadline count. Manually entered activities don't.",
-  manual: "You submit dated notes and links; a reviewer decides. Manual markets allow fewer NO shares (half your stake).",
+  manual: "You submit dated notes and links, and a reviewer decides. NO is capped at half your stake.",
 };
 
 const manualExamples = {
@@ -205,7 +200,7 @@ export function CreateCommitment() {
 
   const source = draft?.evidenceSource ?? "manual";
   const stakeNum = Number(stake) || 0;
-  const noCapShares = solana ? 0 : stakeNum * (source === "manual" ? 0.5 : 1);
+  const noCapShares = solana ? 0 : stakeNum * (trustLevel(source) === "creator" ? 0.5 : 1);
   const lowBalance = !!signer && !solana && (wallet?.usdc ?? 0) < stakeNum * 1_000_000;
   const stakeTooLow = !solana && stakeNum < minStake;
   const stravaBlocked = source === "strava" && !strava?.connected;
@@ -213,9 +208,8 @@ export function CreateCommitment() {
   return (
     <div className="page create-page">
       <div className="page-title">
-        <span className="eyebrow">New market</span>
-        <h1>Back yourself.</h1>
-        <p>Say what you'll do and by when. The agent turns it into a YES/NO market with a clear way to check the result. You review it, put up a stake, and publish.</p>
+        <h1>Back yourself</h1>
+        <p>Say what you'll do and by when. The agent writes the YES/NO market and how the result gets checked. You review it, stake, and publish.</p>
       </div>
 
       <div className="create-layout">
@@ -274,7 +268,7 @@ export function CreateCommitment() {
                 <option value="manual">{SOURCE_LABEL.manual}</option>
                 <option value="strava" disabled={!strava?.available}>{SOURCE_LABEL.strava}{strava?.available ? "" : " (not configured)"}</option>
               </select>
-              <small>{SOURCE_HELP[evidenceSource]} Results pages (e.g. a hackathon) are set up by describing the market in words.</small>
+              <small>{SOURCE_HELP[evidenceSource]} To check a results page, such as a hackathon's winners, describe the market in words instead.</small>
             </label>
             <label className="field"><span>What proof will count?</span><textarea value={evidenceRule} onChange={(e) => setEvidenceRule(e.target.value)} placeholder="A public activity log showing total distance by the deadline" required minLength={15} maxLength={500} /></label>
             <button className="btn primary" disabled={!!busy} type="submit">{busy === "draft" ? "Preparing…" : "Preview the market"}</button>
@@ -286,7 +280,7 @@ export function CreateCommitment() {
         <section className="card draft-preview rejected-card" role="status">
           <h2>The agent can't make this a market</h2>
           <p>{rejected}</p>
-          <p className="small muted">Backr markets are about you: something you do, or a result you take part in that a public source decides. Try rephrasing it around your own effort.</p>
+          <p className="small muted">A Backr market is about you: something you do, or a result you take part in that a public source decides. Try rephrasing it around your own effort.</p>
         </section>
       )}
 
@@ -295,11 +289,11 @@ export function CreateCommitment() {
           <div className="row between">
             <h2>Your market</h2>
             <div className="row gap">
-              <span className="pill">{draft.marketClass === 2 ? "Decided by a public result" : "Decided by your effort"}</span>
-              <span className="pill verify-badge">{SOURCE_LABEL[source]}</span>
+              <span className="pill">{SOURCE_LABEL[source]}</span>
+              <TrustBadge source={source} />
             </div>
           </div>
-          {draft.note && <p className="small muted agent-note">🤖 {draft.note}</p>}
+          {draft.note && <p className="small muted agent-note">{draft.note}</p>}
 
           <label className="field"><span>YES/NO question traders will see</span><textarea className="question-input" value={draft.question} onChange={(e) => patch({ question: e.target.value })} maxLength={220} /></label>
 
@@ -388,9 +382,9 @@ export function CreateCommitment() {
 
       {!draft && !rejected && (
         <section className="guidance-grid" aria-label="How it works">
-          <div className="card"><span className="guidance-number">01</span><h3>Say it</h3><p>Type or speak a challenge. The agent writes a clear question, dates and a way to check it.</p></div>
-          <div className="card"><span className="guidance-number">02</span><h3>Stake and share</h3><p>Your stake caps how much anyone can bet against you. Friends and bots trade in batch auctions.</p></div>
-          <div className="card"><span className="guidance-number">03</span><h3>Prove it</h3><p>The agent checks your video or the results page and proposes the result. Traders can dispute it before payout.</p></div>
+          <div className="card"><h3>Say it</h3><p>Type or speak a challenge. The agent writes the question, the dates and how the result is checked.</p></div>
+          <div className="card"><h3>Stake and share</h3><p>Your stake caps how much anyone can bet against you. Friends and bots trade in batch auctions.</p></div>
+          <div className="card"><h3>Prove it</h3><p>The agent reads the results page or watches your video. Traders can dispute the result before payout.</p></div>
         </section>
       )}
       {error && <p className="err" role="alert">{error}</p>}

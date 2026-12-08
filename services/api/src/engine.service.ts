@@ -25,6 +25,8 @@ import {
   orderFill,
   parseMarketKey,
   redeemAmounts,
+  trustLevel,
+  type CommitmentEvidenceSource,
   voidRefundAmount,
 } from "@backr/shared";
 import { AiService } from "./ai.service.js";
@@ -162,7 +164,8 @@ export class EngineService implements OnModuleInit, OnModuleDestroy {
    */
   noCap(m: Pick<MarketEntity, "creatorStake" | "evidenceSource">): number {
     const stake = m.creatorStake ?? 0;
-    return Math.floor(m.evidenceSource === "manual" ? stake * config.manualNoCapRatio : stake);
+    // Creator-evidence markets (video, manual) can be failed on purpose without anyone noticing: smaller NO cap.
+    return Math.floor(trustLevel(m.evidenceSource as CommitmentEvidenceSource) === "creator" ? stake * config.manualNoCapRatio : stake);
   }
 
   /** NO shares held (after auto-merge) plus NO shares in open orders. */

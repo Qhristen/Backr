@@ -32,7 +32,7 @@ export function MarketPage() {
     <div className="page">
       <section className="card market-hero">
         <div className="row between">
-          <span className="eyebrow"><Link to="/">Markets</Link> / {m.commitment?.category ?? "Commitment"}</span>
+          <nav className="breadcrumb" aria-label="Breadcrumb"><Link to="/markets">Markets</Link> / {m.commitment?.category ?? "Commitment"}</nav>
           <span className="muted small">{m.window}</span>
         </div>
         <h1 className="question">{m.question}</h1>
