@@ -2,6 +2,37 @@
 .lp, .faq-page {
   --ease: cubic-bezier(.22, 1, .36, 1);
 }
+/* hero palette: light by default, near-black in dark mode */
+.lp {
+  --hero-bg: #f6f6f8;
+  --hero-ink: #0b0b0c;
+  --hero-soft: #6b6f7b;
+  --hero-sub: #4a4e59;
+  --hero-dot: rgb(20 22 30 / .12);
+  --hero-glow: .14;
+  --hero-card: #ffffff;
+  --hero-card-border: #e4e5ea;
+  --hero-card-shadow: 0 24px 60px rgb(26 31 48 / .14);
+  --hero-tag-bg: #f0f0f4;
+  --hero-tag-ink: #4c505c;
+  --hero-rule: #e4e5ea;
+  --hero-marquee: #8a8e99;
+}
+:root[data-theme="dark"] .lp {
+  --hero-bg: #000000;
+  --hero-ink: #ffffff;
+  --hero-soft: #9b9b9b;
+  --hero-sub: #b4b4b4;
+  --hero-dot: rgb(255 255 255 / .13);
+  --hero-glow: .22;
+  --hero-card: #181818;
+  --hero-card-border: #313131;
+  --hero-card-shadow: 0 32px 80px rgb(0 0 0 / .6);
+  --hero-tag-bg: #272727;
+  --hero-tag-ink: #dddddd;
+  --hero-rule: #272727;
+  --hero-marquee: #8a8a8a;
+}
 .lp {
   --lp-max: 1200px;
   min-height: 100vh;
@@ -47,18 +78,18 @@
 .lp-hero {
   position: relative; display: flex; flex-direction: column; justify-content: center;
   min-height: 100svh; padding: 128px 0 0; overflow: hidden;
-  background: #000000; color: #ffffff;
+  background: var(--hero-bg); color: var(--hero-ink);
 }
 .lp-hero-grid {
   position: absolute; inset: 0; pointer-events: none;
-  background-image: radial-gradient(rgb(255 255 255 / .13) 1px, transparent 1px);
+  background-image: radial-gradient(var(--hero-dot) 1px, transparent 1px);
   background-size: 28px 28px;
   mask-image: radial-gradient(ellipse 80% 70% at 60% 40%, #000 30%, transparent 80%);
   -webkit-mask-image: radial-gradient(ellipse 80% 70% at 60% 40%, #000 30%, transparent 80%);
 }
 .lp-hero::before {
   content: ""; position: absolute; top: 10%; right: 5%; width: 620px; height: 620px; border-radius: 50%;
-  background: var(--accent); opacity: .22; filter: blur(140px); pointer-events: none;
+  background: var(--accent); opacity: var(--hero-glow); filter: blur(140px); pointer-events: none;
 }
 .lp-hero-inner {
   position: relative; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); align-items: center; gap: 48px;
@@ -66,10 +97,10 @@
 }
 .lp-hero-copy { display: flex; flex-direction: column; align-items: flex-start; gap: 24px; }
 .lp-hero h1 { max-width: 680px; font-size: 72px; line-height: 72px; letter-spacing: -.045em; }
-.lp-h1-soft { color: #9b9b9b; }
-.lp-sub { max-width: 560px; color: #b4b4b4; font-size: 20px; line-height: 28px; }
-.lp-proof { color: #9b9b9b; font-size: 14px; line-height: 20px; }
-.lp-proof a { color: #ffffff; text-decoration: none; font-weight: 500; }
+.lp-h1-soft { color: var(--hero-soft); }
+.lp-sub { max-width: 560px; color: var(--hero-sub); font-size: 20px; line-height: 28px; }
+.lp-proof { color: var(--hero-soft); font-size: 14px; line-height: 20px; }
+.lp-proof a { color: var(--hero-ink); text-decoration: none; font-weight: 500; }
 .lp-proof a:hover { text-decoration: underline; }
 .lp-hero-copy > * { animation: lp-rise 800ms var(--ease) both; }
 .lp-hero-copy > :nth-child(2) { animation-delay: 80ms; }
@@ -80,17 +111,17 @@
 /* hero stage: three example markets stacked and floating */
 .lp-stage { position: relative; height: 480px; }
 .lp-stage .lp-card { position: absolute; width: min(360px, 82%); animation: lp-enter 900ms var(--ease) both, lp-float 7s ease-in-out infinite; }
-.lp-card-back { top: 0; right: 0; --r: 7deg; opacity: .55; animation-delay: 200ms, 0s !important; }
+.lp-card-back { top: 0; right: 0; --r: 7deg; opacity: .6; animation-delay: 200ms, 0s !important; }
 .lp-card-mid { top: 70px; left: 0; --r: -6deg; opacity: .8; animation-delay: 320ms, 1.5s !important; }
-.lp-card-front { top: 170px; left: 18%; --r: -1deg; animation-delay: 440ms, 3s !important; box-shadow: 0 32px 80px rgb(0 0 0 / .6); }
+.lp-card-front { top: 170px; left: 18%; --r: -1deg; animation-delay: 440ms, 3s !important; box-shadow: var(--hero-card-shadow); }
 @keyframes lp-enter { from { opacity: 0; transform: translateY(48px) rotate(var(--r)); } }
 @keyframes lp-float { 0%, 100% { transform: translateY(0) rotate(var(--r)); } 50% { transform: translateY(-12px) rotate(var(--r)); } }
-.lp-stage-note { position: absolute; right: 0; bottom: 0; color: #6f6f6f; font-size: 12px; line-height: 16px; }
+.lp-stage-note { position: absolute; right: 0; bottom: 0; color: var(--hero-soft); font-size: 12px; line-height: 16px; }
 
 /* market card used in the hero and the samples */
 .lp-card { display: flex; flex-direction: column; gap: 12px; padding: 20px; background: var(--card-bg); border: 1px solid var(--border); border-radius: 16px; color: var(--text); }
-.lp-hero .lp-card { background: #181818; border-color: #313131; color: #ffffff; }
-.lp-hero .trust-badge.trust-creator { background: #272727; color: #dddddd; }
+.lp-hero .lp-card { background: var(--hero-card); border-color: var(--hero-card-border); color: var(--hero-ink); }
+.lp-hero .trust-badge.trust-creator { background: var(--hero-tag-bg); color: var(--hero-tag-ink); }
 .lp-card-tags { display: flex; flex-wrap: wrap; gap: 8px; }
 .lp-card-q { min-height: 48px; font-size: 18px; line-height: 24px; font-weight: 600; letter-spacing: -.015em; }
 .lp-card-bar { height: 8px; overflow: hidden; background: var(--no); border-radius: 999px; }
@@ -100,12 +131,12 @@
 .lp-yes { color: var(--yes); }
 .lp-no { color: var(--no); }
 .lp-card-meta { display: flex; justify-content: space-between; gap: 8px; padding-top: 12px; border-top: 1px solid var(--border); color: var(--text-2); font-size: 12px; line-height: 16px; }
-.lp-hero .lp-card-meta { border-color: #313131; color: #9b9b9b; }
+.lp-hero .lp-card-meta { border-color: var(--hero-card-border); color: var(--hero-soft); }
 
 /* marquee of challenges */
-.lp-marquee { position: relative; padding: 20px 0; border-top: 1px solid #272727; overflow: hidden; mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent); -webkit-mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent); }
+.lp-marquee { position: relative; padding: 20px 0; border-top: 1px solid var(--hero-rule); overflow: hidden; mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent); -webkit-mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent); }
 .lp-marquee-track { display: flex; gap: 48px; width: max-content; animation: lp-marquee 60s linear infinite; }
-.lp-marquee-track span { color: #8a8a8a; font-size: 16px; line-height: 24px; white-space: nowrap; }
+.lp-marquee-track span { color: var(--hero-marquee); font-size: 16px; line-height: 24px; white-space: nowrap; }
 @keyframes lp-marquee { to { transform: translateX(-50%); } }
 
 /* tagline reveal */
