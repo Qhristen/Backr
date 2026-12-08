@@ -36,7 +36,7 @@ When a market reaches its deadline, open `#/review` and enter the `ADMIN_TOKEN` 
 
 To use Strava, set `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET`, `STRAVA_REDIRECT_URI`, and `STRAVA_TOKEN_KEY` in `.env`. The redirect URI must match the callback registered with Strava. Set `STRAVA_WEB_RETURN_URL` to the web app's create page. To receive activity updates, create one webhook subscription pointing at `/api/integrations/strava/webhook`, set `STRAVA_WEBHOOK_VERIFY_TOKEN` to the subscription's verify token, and set `STRAVA_SUBSCRIPTION_ID` to the returned ID. The source then appears on the create form. OAuth asks for `activity:read`; tokens are encrypted in SQLite with `STRAVA_TOKEN_KEY`. A reviewer refreshes Strava data again before proposing YES or NO. The activity count excludes manual entries and starts when the market is published. Disconnecting removes the stored connection. See [Strava authentication](https://developers.strava.com/docs/authentication/), [activity listing](https://developers.strava.com/docs/reference/#api-Activities-getLoggedInAthleteActivities), and [webhook setup](https://developers.strava.com/docs/webhooks/).
 
-`pnpm typecheck`, `pnpm test`, and `pnpm --filter @backr/web build` check the TypeScript app. The Anchor 1.1.2 build and deployment steps are in [docs/SOLANA_HANDOFF.md](docs/SOLANA_HANDOFF.md).
+`pnpm typecheck`, `pnpm test`, and `pnpm --filter @backr/web build` check the TypeScript app. The Anchor 1.2.1 build and deployment steps are in [docs/SOLANA_HANDOFF.md](docs/SOLANA_HANDOFF.md).
 
 ## Chain modes
 
