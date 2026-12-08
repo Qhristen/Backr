@@ -2,6 +2,8 @@
 
 Backr lets someone publish a measurable personal goal as a YES or NO market. The creator reports progress, other wallets trade with test USDC, and a reviewer checks the evidence after the deadline. The market settles after a dispute window.
 
+Live demo: https://backr.titalabs.xyz. Our own hackathon market uses challenge code BKR-PRDM6; it is here so the agent can tie the hackathon entry to the Backr team.
+
 The app runs on Solana devnet or a local simulation ledger. The Anchor program handles market creation, order escrow, batch clearing, refunds, result proposals, finalization, and redemption. Telegram links and group leaderboards remain available.
 
 ## What the current build does

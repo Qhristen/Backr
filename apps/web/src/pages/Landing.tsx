@@ -13,14 +13,14 @@ const TAGLINE = "Your stake sets your market's size. Nobody can win more from yo
 /** Illustrative markets for the hero and for an empty feed. Prices are made up and labeled as examples. */
 const SAMPLES = [
   { category: "Building", trust: "independent", q: "Will I place top 6 in the Solana Perps and Prediction Markets hackathon?", yes: 41, check: "Results page", stake: 20, prompt: "I'm going to place top 6 in the Solana perps and prediction markets hackathon" },
-  { category: "Gaming", trust: "creator", q: "Will I beat World 3 of Celeste by Friday?", yes: 68, check: "Video with challenge code", stake: 10, prompt: "I'll beat World 3 of Celeste by Friday" },
+  { category: "Gaming", trust: "creator", q: "Will I finish the GTA 6 story by December 20?", yes: 68, check: "Video with challenge code", stake: 10, prompt: "I'll finish the GTA 6 story by December 20" },
   { category: "Fitness", trust: "independent", q: "Will I run 30 km this week?", yes: 57, check: "Strava activities", stake: 15, prompt: "I'll run 30 km this week" },
   { category: "Learning", trust: "creator", q: "Will I finish 20 hours of Spanish practice this month?", yes: 49, check: "Dated practice log", stake: 5, prompt: "I'll finish 20 hours of Spanish practice this month" },
   { category: "Building", trust: "independent", q: "Will I ship the public beta of my app before December 31?", yes: 62, check: "Public release page", stake: 25, prompt: "I'll ship the public beta of my app before the end of the month" },
   { category: "Creative", trust: "creator", q: "Will I finish a 3 minute song by Sunday?", yes: 54, check: "Video with challenge code", stake: 5, prompt: "I'll write and record a 3 minute song by Sunday" },
 ] as const;
 const TRUST = { independent: "Independently verified", creator: "Creator evidence" } as const;
-const PROMPTS = ["I'll beat World 3 of Celeste by Friday", "I'll run 30 km this week", "I'm going to place top 6 at the hackathon", "I'll ship my app's beta this month", "I'll read 4 books in December", "I'll finish my first 10k under an hour", "I'll hit Diamond rank this season", "I'll post a video every day for 2 weeks"];
+const PROMPTS = ["I'll finish the GTA 6 story by December 20", "I'll run 30 km this week", "I'm going to place top 6 at the hackathon", "I'll ship my app's beta this month", "I'll read 4 books in December", "I'll finish my first 10k under an hour", "I'll hit Diamond rank this season", "I'll post a video every day for 2 weeks"];
 
 const reduced = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 

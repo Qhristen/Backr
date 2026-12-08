@@ -22,7 +22,7 @@ const defaultDeadline = () => {
 const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 
 const PROMPT_EXAMPLES = [
-  "I'll beat World 3 of Celeste by Friday",
+  "I'll finish the GTA 6 story by December 20",
   "I'm going to place top 6 in the Solana perps hackathon",
   "I'll run 30 km this week",
   "I'll ship the public beta of my app before the end of the month",
@@ -225,7 +225,7 @@ export function CreateCommitment() {
                   value={prompt}
                   onChange={(e) => setPrompt(e.target.value)}
                   onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void generate(); }}
-                  placeholder="I'm going to beat the Forsaken City level in Celeste by Sunday"
+                  placeholder="I'm going to finish the GTA 6 story mode before Christmas"
                   maxLength={600}
                   disabled={!aiEnabled}
                 />
