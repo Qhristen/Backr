@@ -2,26 +2,29 @@
 
 Backr uses this program for binary orders, batch clearing, and payouts. Commitment questions and proof live in the API database, with the result hash written on-chain. Creator stakes, dispute bonds, and the creator NO restriction still need on-chain program changes.
 
-The Anchor program in `programs/backr` and its tests in `tests/` were originally written without a Solana toolchain. With Anchor 1.1.2, host `cargo check`, Rust unit tests, IDL generation, and TypeScript typechecks pass. The SBF build, local integration tests, and deployment still need verification. This guide covers those steps and the outputs needed to switch the service from `CHAIN_MODE=sim` to `CHAIN_MODE=solana`.
+The Anchor program in `programs/backr` builds as sBPFv3 with the toolchain below. The local integration tests and devnet deployment still need verification before switching the service from `CHAIN_MODE=sim` to `CHAIN_MODE=solana`.
 
 ## 0. Toolchain
 
 | Tool | Version |
 |---|---|
 | Rust | stable (1.89+) |
-| Solana / Agave CLI | 3.1.10 |
-| Solana platform tools | v1.52 (installed by the SBF build tools if needed) |
-| Anchor CLI | **1.1.2** (pinned in `Anchor.toml`; the crate uses `anchor-lang 1.1.2` with `init-if-needed`) |
+| Solana / Agave CLI | 4.1.2 |
+| `cargo-build-sbf` | 4.2.0 or newer |
+| Solana platform tools | v1.57 (installed by the SBF build tools if needed) |
+| Anchor CLI | **1.2.1** (pinned in `Anchor.toml`; the crate uses `anchor-lang 1.2.1` with `init-if-needed`) |
 | Node + pnpm | Node 22+, pnpm 10 (the tests are TypeScript) |
 
 ```bash
-avm install 1.1.2  # if Anchor CLI 1.1.2 is not installed
+avm install 1.2.1  # if Anchor CLI 1.2.1 is not installed
+sh -c "$(curl -sSfL https://release.anza.xyz/v4.1.2/install)"  # Solana CLI 4.1.2
+cargo install cargo-build-sbf --version 4.2.0 --locked  # standalone SBF builder; put ~/.cargo/bin first on PATH
 pnpm install        # at the repo root; installs tests/ deps too (tests is a workspace package)
 ```
 
 ## 1. Program ID
 
-The source and localnet config use `BWT8TLwKVLatJyP4yRWUMXCG9URby5twp5EN36tVhYGW`. The devnet entry in `Anchor.toml` still uses the placeholder `Fg6PaFpoGXkYsidMpWTK6W2BeZ7FEfcYkg476zPFsLnS`.
+The source and both cluster entries in `Anchor.toml` use `J6ptbr2NEzWTbGn1iL6H1YMbZyYnZzKq8J47aQngmehh`, matching `target/deploy/backr-keypair.json`.
 
 ```bash
 anchor keys sync    # writes the real ID from target/deploy/backr-keypair.json into lib.rs + Anchor.toml
@@ -32,7 +35,8 @@ Commit the updated `declare_id!` and `Anchor.toml`. Keep `target/deploy/backr-ke
 ## 2. Build and fix compile errors
 
 ```bash
-anchor build
+anchor build --arch v3 --tools-version v1.57
+readelf -h target/deploy/backr.so | grep Flags  # must print 0x3
 cargo test -p backr --lib     # pure unit tests in src/matching.rs (incl. brute-force cross-check)
 ```
 
@@ -44,6 +48,8 @@ Where to look first if the build fails:
 - **Integer overflow.** `overflow-checks = true` is set in the workspace `Cargo.toml`. The maths uses `u128` intermediates and `checked_*`.
 
 If you change anything that affects behaviour, also change the TypeScript mirror in `packages/shared/src/matching.ts` and `simLedger.ts`. Sim mode depends on both sides agreeing.
+
+Devnet rejects new sBPFv0 deployments with `Detected sbpf_version required by the executable which are not enabled`. An artifact with ELF flags `0x0` was built by the old Anchor 1.1.2 / Solana 3.1.10 toolchain; retrying its deployment or reusing its partial upload does not fix it. Rebuild for v3 and confirm flags `0x3` before deploying. If a failed deploy left `target/deploy/backr-upgrade-buffer.json`, preserve that keypair under another name before starting a fresh upload. Keep it until you deliberately close the old buffer and reclaim its rent.
 
 ## 3. Test on localnet
 

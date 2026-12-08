@@ -10,18 +10,18 @@ Backr is a personal commitment market app for test USDC. The repository includes
 - Signed progress reports, HTTPS evidence links, small proof uploads, and optional Strava activity counts.
 - Reviewer proposals with an evidence hash, signed disputes, and payout after the dispute window.
 - Account summary, commitment grid, market detail, portfolio, creator profiles, review page, Telegram links, and group leaderboard.
-- Anchor 1.1.2 configuration and program source in `programs/backr`.
+- Anchor 1.2.1 configuration and program source in `programs/backr`.
 
 ## Remaining verification
 
-- Build the SBF program, generate its IDL, run the Anchor integration tests, and deploy to devnet. The devnet program ID is still a placeholder. Follow [SOLANA_HANDOFF.md](SOLANA_HANDOFF.md).
+- Run the Anchor integration tests and deploy the verified sBPFv3 program to devnet at `J6ptbr2NEzWTbGn1iL6H1YMbZyYnZzKq8J47aQngmehh`. The generated IDL is in `packages/sdk/src/idl/backr.json`. Follow [SOLANA_HANDOFF.md](SOLANA_HANDOFF.md).
 - Send a devnet transaction through `CHAIN_MODE=solana` and check account lists, instruction arguments, and first order transaction size against the generated IDL.
 - Click through commitment creation, proof upload, review, dispute, and settlement in a browser and Telegram Mini App.
 - Configure a Strava application and webhook to verify OAuth and activity updates against live Strava data.
 
 ## Local checks
 
-The TypeScript packages and web bundle build. The shared matching tests and Strava tests pass. A simulation smoke run created a commitment, placed opposing orders, cleared a round at 50¢, and credited both positions. The host Rust program passes `cargo check`, and all eight Rust unit tests pass.
+The TypeScript packages and web bundle build. The shared matching tests and Strava tests pass. A simulation smoke run created a commitment, placed opposing orders, cleared a round at 50¢, and credited both positions. The host Rust program passes `cargo check`, all seven Rust unit tests pass, and the sBPF build has ELF flags `0x3`.
 
 ## Product limits
 
