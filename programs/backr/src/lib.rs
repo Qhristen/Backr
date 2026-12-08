@@ -19,7 +19,7 @@ use errors::BackrError;
 use matching::{cost_of, order_fill, ClearResult, SIDE_NO, SIDE_YES, TICKS};
 use state::*;
 
-declare_id!("BWT8TLwKVLatJyP4yRWUMXCG9URby5twp5EN36tVhYGW");
+declare_id!("J6ptbr2NEzWTbGn1iL6H1YMbZyYnZzKq8J47aQngmehh");
 
 #[program]
 pub mod backr {

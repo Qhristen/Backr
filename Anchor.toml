@@ -1,16 +1,16 @@
 [toolchain]
-anchor_version = "1.1.2"
-solana_version = "3.1.10"
+anchor_version = "1.2.1"
+solana_version = "4.1.2"
 
 [features]
 resolution = true
 skip-lint = false
 
 [programs.devnet]
-backr = "Fg6PaFpoGXkYsidMpWTK6W2BeZ7FEfcYkg476zPFsLnS"
+backr = "J6ptbr2NEzWTbGn1iL6H1YMbZyYnZzKq8J47aQngmehh"
 
 [programs.localnet]
-backr = "BWT8TLwKVLatJyP4yRWUMXCG9URby5twp5EN36tVhYGW"
+backr = "J6ptbr2NEzWTbGn1iL6H1YMbZyYnZzKq8J47aQngmehh"
 
 [provider]
 cluster = "localnet"

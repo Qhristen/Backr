@@ -25,7 +25,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@anchor-lang/core": "1.1.2",
+    "@anchor-lang/core": "1.2.1",
     "@backr/shared": "workspace:*",
     "@solana/spl-token": "^0.4.13",
     "@solana/web3.js": "^1.98.2",
