@@ -49,10 +49,10 @@ export function LinkRedirect() {
   useEffect(() => {
     if (data?.group) setGroup({ code, title: data.group.title });
   }, [data, code]);
-  if (error) return <Navigate to="/" replace />;
+  if (error) return <Navigate to="/markets" replace />;
   if (!data) return <div className="page muted">Opening…</div>;
   const side = sp.get("side");
-  if (!data.marketId) return <Navigate to={data.group ? "/group" : "/"} replace />;
+  if (!data.marketId) return <Navigate to={data.group ? "/group" : "/markets"} replace />;
   return <Navigate to={`/m/${encodeURIComponent(data.marketId)}${side ? `?side=${side}&oneTap=1` : ""}`} replace />;
 }
 

@@ -48,6 +48,17 @@ export const COMMITMENT_CATEGORIES = ["Fitness", "Learning", "Building", "Gaming
 export type CommitmentCategory = (typeof COMMITMENT_CATEGORIES)[number];
 /** How the result is checked: manual proof (human review), Strava data, AI-checked video, or a public results page. */
 export type CommitmentEvidenceSource = "manual" | "strava" | "video" | "webpage";
+
+/**
+ * How far the outcome is from the creator's own hands.
+ * - independent: a third party records the result (a public results page, Strava activity data).
+ *   The agent may propose the result itself.
+ * - creator: the creator produces the only evidence (their own video or report). A deliberate
+ *   failure can't be told apart from a real one, so a human confirms every result and NO is capped lower.
+ */
+export type TrustLevel = "independent" | "creator";
+export const trustLevel = (source: CommitmentEvidenceSource | null | undefined): TrustLevel =>
+  source === "webpage" || source === "strava" ? "independent" : "creator";
 /** 1 = the creator's own effort decides; 2 = the creator takes part and a public third party decides. */
 export type MarketClass = 1 | 2;
 export type ReviewStatus = "tracking" | "awaiting_proof" | "resolving" | "under_review" | "disputed" | "resolved";
