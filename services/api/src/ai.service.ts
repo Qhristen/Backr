@@ -59,6 +59,7 @@ Rules:
 - evidenceRule: 15 to 400 characters, what a reviewer or the agent checks.
 - suggestedStakeUsdc: an integer between 5 and 25.
 - note: one short sentence explaining your choices.
+- Facts you do not know (an event's official page, its submission deadline, when results are announced): look them up with Google Search, and read pages given in the challenge with URL context. Never guess a URL or a date. resolutionUrl must be a page you found or were given (prefer the official results or announcement page); if you cannot find one, leave it empty and say in the note that the creator must add it. For class 2, closeAt must also be in the future: if judging has already started, close trading at the minimum allowed time.
 - When "previous" is given, apply the requested change to it and keep everything else the same.
 If you reject, set ok to false, explain in rejectReason (one sentence, friendly), and fill the other fields with empty strings or 0.`;
 
@@ -130,6 +131,8 @@ export class AiService {
     schema: Record<string, unknown>;
     thinking: ThinkingLevel;
     urlContext?: boolean;
+    /** let the model look facts up (event dates, official results pages) */
+    googleSearch?: boolean;
   }): Promise<{ data: T; response: GenerateContentResponse } | null> {
     if (!this.client) return null;
     const call = (withSchema: boolean) =>
@@ -142,7 +145,9 @@ export class AiService {
             : `${opts.system}\n\nAnswer with only a JSON object matching this JSON Schema, no other text:\n${JSON.stringify(opts.schema)}`,
           ...(withSchema ? { responseMimeType: "application/json", responseJsonSchema: opts.schema } : {}),
           thinkingConfig: { thinkingLevel: opts.thinking },
-          ...(opts.urlContext ? { tools: [{ urlContext: {} }] } : {}),
+          ...(opts.urlContext || opts.googleSearch
+            ? { tools: [...(opts.googleSearch ? [{ googleSearch: {} }] : []), ...(opts.urlContext ? [{ urlContext: {} }] : [])] }
+            : {}),
         },
       });
 
@@ -151,8 +156,8 @@ export class AiService {
       response = await call(true);
     } catch (error) {
       // JSON output together with a built-in tool is a preview feature; ask for JSON text instead.
-      if (!opts.urlContext) throw error;
-      this.log.warn(`schema + URL context rejected (${(error as Error).message.slice(0, 160)}); retrying with JSON text`);
+      if (!opts.urlContext && !opts.googleSearch) throw error;
+      this.log.warn(`schema + tools rejected (${(error as Error).message.slice(0, 160)}); retrying with JSON text`);
       response = await call(false);
     }
     if (response.promptFeedback?.blockReason) {
@@ -186,6 +191,8 @@ export class AiService {
         parts: [{ text: JSON.stringify(input) }],
         schema: GENERATE_SCHEMA,
         thinking: ThinkingLevel.MEDIUM,
+        googleSearch: true,
+        urlContext: true,
       });
       if (!out) return { ok: false, reason: "The market builder could not draft this challenge. Try rephrasing it." };
       const d = out.data;
