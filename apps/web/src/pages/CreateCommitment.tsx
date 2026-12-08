@@ -181,7 +181,7 @@ export function CreateCommitment() {
         deadline: draft.deadline,
         evidenceRule: draft.evidenceRule,
         question: draft.question,
-        stake: solana ? 0 : Math.round(Number(stake) * 1_000_000),
+        stake: Math.round(Number(stake) * 1_000_000),
         evidenceSource: source,
         marketClass: draft.marketClass ?? 1,
         resolveBy: draft.resolveBy ?? draft.deadline,
@@ -200,9 +200,9 @@ export function CreateCommitment() {
 
   const source = draft?.evidenceSource ?? "manual";
   const stakeNum = Number(stake) || 0;
-  const noCapShares = solana ? 0 : stakeNum * (trustLevel(source) === "creator" ? 0.5 : 1);
-  const lowBalance = !!signer && !solana && (wallet?.usdc ?? 0) < stakeNum * 1_000_000;
-  const stakeTooLow = !solana && stakeNum < minStake;
+  const noCapShares = stakeNum * (trustLevel(source) === "creator" ? 0.5 : 1);
+  const lowBalance = !!signer && (wallet?.usdc ?? 0) < stakeNum * 1_000_000;
+  const stakeTooLow = stakeNum < minStake;
   const stravaBlocked = source === "strava" && !strava?.connected;
 
   return (
@@ -352,14 +352,13 @@ export function CreateCommitment() {
           <div className="stake-block">
             <label className="field">
               <span>Your stake (test USDC)</span>
-              <input type="number" min={solana ? 0 : minStake} max={solana ? 0 : 100} step="0.01" value={solana ? "0" : stake} onChange={(e) => setStake(e.target.value)} disabled={solana} />
+              <input type="number" min={minStake} max={100} step="0.01" value={stake} onChange={(e) => setStake(e.target.value)} />
               <small>
-                {solana
-                  ? "On devnet the program doesn't escrow creator stakes yet. Trading still settles on-chain."
-                  : `Minimum ${minStake} USDC, at most 25% of your balance (${formatUsdc(wallet?.usdc ?? 0)} available). You get it back on YES or VOID; on NO it goes to the treasury.`}
+                {`Minimum ${minStake} USDC, at most 25% of your balance (${formatUsdc(wallet?.usdc ?? 0)} available). You get it back on YES or VOID. On NO it goes to the treasury.`}
+                {solana && " On devnet the Backr keeper holds it in an escrow account until the result; you sign the transfer when you publish."}
               </small>
             </label>
-            {!solana && (
+            {(
               <p className="small stake-explainer">
                 <b>Your stake sets your market's size.</b> Traders can hold at most <b>{noCapShares.toLocaleString(undefined, { maximumFractionDigits: 2 })} NO shares</b>, so nobody, including you from another wallet, can win more by betting on your failure than you'd lose.
               </p>
