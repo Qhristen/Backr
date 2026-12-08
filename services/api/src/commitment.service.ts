@@ -36,7 +36,12 @@ const DAY = 24 * 60 * 60_000;
 
 export interface CommitmentInput extends CommitmentCreateFields {
   wallet: string;
+  /** Solana mode: the prepared stake transfer and the creator's co-signed copy of it. */
+  stakeIntentId?: string;
+  stakeTx?: string;
 }
+
+const STAKE_INTENT_TTL = 5 * 60_000;
 
 /** Short code without look-alike characters (no I, O, 0, 1). */
 export function newChallengeCode(): string {
@@ -64,13 +69,15 @@ function rulesFor(v: { target: number; unit: string; deadline: number; resolveBy
     return `Trading closes ${close}. YES if ${v.resolutionUrl ?? "the results page"} shows: ${v.resolutionCriteria ?? v.evidenceRule} by ${by}. Otherwise NO. The Backr agent reads the page and proposes the result; traders can dispute it. If the page cannot be checked, a reviewer may void the market and refund positions.`;
   }
   if (v.evidenceSource === "video") {
-    return `YES if a video uploaded by ${by} shows a ${v.unit} total of at least ${v.target} achieved by ${close}, with challenge code ${v.challengeCode ?? "(shown on the market)"} visible. Evidence required: ${v.evidenceRule}. Otherwise NO. The Backr agent checks the video and proposes the result; traders can dispute it.`;
+    return `YES if a video uploaded by ${by} shows a ${v.unit} total of at least ${v.target} achieved by ${close}, with challenge code ${v.challengeCode ?? "(shown on the market)"} visible. Evidence required: ${v.evidenceRule}. Otherwise NO. The Backr agent checks the video and a reviewer confirms the result; traders can dispute it.`;
   }
   return `YES if a reviewer confirms a ${v.unit} total of at least ${v.target} by ${close}. Evidence required: ${v.evidenceRule}. Otherwise NO. If reliable evidence is unavailable, the reviewer may void the market and refund positions.`;
 }
 
 @Injectable()
 export class CommitmentService {
+  private readonly stakeIntents = new Map<string, { wallet: string; amount: number; messageBase64: string; expires: number }>();
+
   constructor(
     @InjectRepository(CommitmentProofEntity)
     readonly proofs: Repository<CommitmentProofEntity>,
@@ -190,6 +197,30 @@ export class CommitmentService {
     }
   }
 
+  /**
+   * Solana mode: prepare the transfer of the creator stake into the keeper-held escrow. The creator
+   * co-signs it and sends it back with the create request; nothing moves until the market is valid.
+   */
+  async prepareStake(wallet: string, amount: number): Promise<{ mode: "sim" } | { mode: "solana"; intentId: string; tx: string; escrow: string }> {
+    if (!this.chain.enabled) return { mode: "sim" };
+    if (!walletPattern.test(wallet)) throw new HttpishError(400, "Invalid wallet");
+    await this.checkStake(wallet, amount);
+    const tx = await this.chain.prepareStakeTx(wallet, amount);
+    const intentId = createHash("sha256").update(`${wallet}:${amount}:${tx.messageBase64}`).digest("hex").slice(0, 32);
+    const now = Date.now();
+    for (const [k, v] of this.stakeIntents) if (v.expires < now) this.stakeIntents.delete(k);
+    this.stakeIntents.set(intentId, { wallet, amount, messageBase64: tx.messageBase64, expires: now + STAKE_INTENT_TTL });
+    return { mode: "solana", intentId, tx: tx.txBase64, escrow: this.chain.stakeEscrow! };
+  }
+
+  private async checkStake(wallet: string, stake: number) {
+    if (!Number.isInteger(stake) || stake < 0 || stake > 100_000_000) throw new HttpishError(400, "Stake must be 0 to 100 test USDC in base units");
+    if (stake < config.minCreatorStake) throw new HttpishError(400, `Creator stake must be at least ${config.minCreatorStake / 1e6} test USDC`);
+    const balance = this.chain.enabled ? await this.chain.usdcBalance(wallet) : (await this.engine.wallet(wallet)).balance;
+    if (balance < stake) throw new HttpishError(402, "Insufficient test USDC for creator stake");
+    if (stake > Math.floor(balance / 4)) throw new HttpishError(400, "Creator stake cannot exceed 25% of the wallet balance");
+  }
+
   async create(input: CommitmentInput, signature: string) {
     const v = this.validate(input);
     if (!walletPattern.test(input.wallet)) throw new HttpishError(400, "Invalid wallet");
@@ -211,18 +242,26 @@ export class CommitmentService {
 
     const stake = Number(input.stake);
     if (!Number.isInteger(stake) || stake < 0 || stake > 100_000_000) throw new HttpishError(400, "Stake must be 0 to 100 test USDC in base units");
-    if (this.chain.enabled && stake !== 0) throw new HttpishError(400, "On-chain creator stake escrow is not available yet. Set stake to zero.");
+    let stakeSig: string | null = null;
+    if (this.chain.enabled) {
+      // Move the stake into escrow before the market exists; refund it if creation then fails.
+      await this.checkStake(input.wallet, stake);
+      const intent = input.stakeIntentId ? this.stakeIntents.get(input.stakeIntentId) : undefined;
+      if (!intent || intent.expires < Date.now() || !input.stakeTx) throw new HttpishError(400, "Sign the stake transfer again; the prepared one expired");
+      if (intent.wallet !== input.wallet || intent.amount !== stake) throw new HttpishError(400, "The signed stake transfer does not match this market");
+      this.stakeIntents.delete(input.stakeIntentId!);
+      try {
+        stakeSig = await this.chain.submitSignedTx(input.stakeTx, intent.messageBase64);
+      } catch (e) {
+        throw new HttpishError(400, `Stake transfer failed: ${(e as Error).message.slice(0, 200)}`);
+      }
+    }
     const marketNonce = Number.parseInt(createHash("sha256").update(signature).digest("hex").slice(0, 13), 16);
     const spec = { marketNonce, templateId: TemplateId.COMMITMENT, params: emptyParams() };
     const id = marketKey(spec);
-    return this.engine.withLock(async () => {
+    const created = this.engine.withLock(async () => {
       if (await this.engine.markets.existsBy({ id })) throw new HttpishError(409, "This signed commitment was already created");
-      const w = await this.engine.wallet(input.wallet);
-      if (!this.chain.enabled) {
-        if (stake < config.minCreatorStake) throw new HttpishError(400, `Creator stake must be at least ${config.minCreatorStake / 1e6} test USDC`);
-        if (w.balance < stake) throw new HttpishError(402, "Insufficient test USDC for creator stake");
-        if (stake > Math.floor(w.balance / 4)) throw new HttpishError(400, "Creator stake cannot exceed 25% of the wallet balance");
-      }
+      if (!this.chain.enabled) await this.checkStake(input.wallet, stake);
       const now = Date.now();
       const m = this.engine.markets.create({
         id,
@@ -287,13 +326,21 @@ export class CommitmentService {
         disputeReason: null,
         disputeBond: 0,
       });
-      if (stake) await this.engine.wallets.decrement({ wallet: input.wallet }, "balance", stake);
+      if (stake && !this.chain.enabled) await this.engine.wallets.decrement({ wallet: input.wallet }, "balance", stake);
       await this.engine.markets.save(m);
       await this.engine.addActivity("market_new", `New commitment: ${question}`, { marketId: id, wallet: input.wallet });
+      if (stakeSig) await this.engine.addActivity("market_new", `Creator stake of ${(stake / 1e6).toFixed(2)} test USDC held in escrow (${stakeSig.slice(0, 12)}…)`, { marketId: id, wallet: input.wallet });
       this.events.emit({ type: "market", marketId: id });
       this.events.publish({ type: "market_new", marketId: id, marketNonce });
       return this.engine.marketDto(m);
     });
+    if (!stakeSig) return created;
+    try {
+      return await created;
+    } catch (e) {
+      await this.chain.settleStake(input.wallet, stake, false, "refund stake after failed create").catch(() => undefined);
+      throw e;
+    }
   }
 
   async listProofs(marketId: string): Promise<CommitmentProofDto[]> {
