@@ -1,7 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
-import { Link, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { useConfig, useLiveUpdates } from "./api";
 import { WalletChip } from "./components/ui";
+import { Landing } from "./pages/Landing";
+import { FaqPage } from "./pages/Faq";
 import { GroupJoiner, LinkRedirect, useGroup } from "./group";
 import { GroupPage } from "./pages/Group";
 import { Live } from "./pages/Live";
@@ -12,12 +14,14 @@ import { CreatorPage } from "./pages/Creator";
 import { Agents, HowItWorks, Leaderboard, Portfolio, WalletPage } from "./pages/Other";
 import { useTheme } from "./theme";
 
+const isTelegram = () => !!(window as { Telegram?: { WebApp?: { initData?: string } } }).Telegram?.WebApp?.initData;
+
 const NAV: [string, string][] = [
-  ["/", "Markets"],
+  ["/markets", "Markets"],
   ["/portfolio", "Portfolio"],
   ["/leaderboard", "Leaderboard"],
 ];
-const CATEGORIES = ["All commitments", "Fitness", "Learning", "Building", "Creative", "Other"] as const;
+const CATEGORIES = ["All commitments", "Fitness", "Learning", "Building", "Gaming", "Creative", "Other"] as const;
 
 export function App() {
   useLiveUpdates();
@@ -41,17 +45,21 @@ export function App() {
       window.removeEventListener("resize", updateHeight);
       document.documentElement.style.removeProperty("--header-height");
     };
-  }, []);
+  }, [location.pathname === "/"]);
   useEffect(() => {
-    if (location.pathname === "/") setSearch(new URLSearchParams(location.search).get("q") ?? "");
+    if (location.pathname === "/markets") setSearch(new URLSearchParams(location.search).get("q") ?? "");
   }, [location.pathname, location.search]);
-  const activeCategory = location.pathname === "/" ? new URLSearchParams(location.search).get("category") : null;
+  const activeCategory = location.pathname === "/markets" ? new URLSearchParams(location.search).get("category") : null;
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const query = search.trim();
-    navigate(query ? `/?q=${encodeURIComponent(query)}` : "/");
+    navigate(query ? `/markets?q=${encodeURIComponent(query)}` : "/markets");
   }
   const nav: [string, string][] = group ? [NAV[0]!, ["/group", "Group"], ...NAV.slice(1)] : NAV;
+  // The landing page has its own chrome. Inside Telegram the app opens straight on the markets.
+  if (location.pathname === "/") {
+    return isTelegram() ? <Navigate to="/markets" replace /> : <><GroupJoiner /><Landing /></>;
+  }
   return (
     <>
       <GroupJoiner />
@@ -65,7 +73,7 @@ export function App() {
         </form>
         <nav className="primary-nav" aria-label="Main navigation">
           {nav.map(([to, label]) => (
-            <NavLink key={to} to={to} end={to === "/"} className={({ isActive }) => isActive || (to === "/" && (location.pathname.startsWith("/m/") || location.pathname.startsWith("/creator/"))) ? "active" : undefined}>
+            <NavLink key={to} to={to} className={({ isActive }) => isActive || (to === "/markets" && (location.pathname.startsWith("/m/") || location.pathname.startsWith("/creator/"))) ? "active" : undefined}>
               {label}
             </NavLink>
           ))}
@@ -82,16 +90,16 @@ export function App() {
         <nav className="category-nav">
           {CATEGORIES.map((category) => {
             const all = category === "All commitments";
-            const to = all ? "/" : `/?category=${encodeURIComponent(category)}`;
-            const active = location.pathname === "/" && (all ? !activeCategory : activeCategory === category);
+            const to = all ? "/markets" : `/markets?category=${encodeURIComponent(category)}`;
+            const active = location.pathname === "/markets" && (all ? !activeCategory : activeCategory === category);
             return <Link key={category} to={to} className={`category-link${active ? " active" : ""}`} aria-current={active ? "page" : undefined}>{category}</Link>;
           })}
         </nav>
-        {cfg && <span className="network-label"><span className="network-dot" />{cfg.mode === "sim" ? "Simulation" : `Solana ${cfg.cluster}`} · test USDC</span>}
+        {cfg && <span className="network-label">{cfg.mode === "sim" ? "Simulation, test USDC" : `Solana ${cfg.cluster}, test USDC`}</span>}
       </div>
-      <main>
+      <main id="main">
         <Routes>
-          <Route path="/" element={<Live />} />
+          <Route path="/markets" element={<Live />} />
           <Route path="/create" element={<CreateCommitment />} />
           <Route path="/review" element={<ReviewQueue />} />
           <Route path="/creator/:wallet" element={<CreatorPage />} />
@@ -100,13 +108,17 @@ export function App() {
           <Route path="/leaderboard" element={<Leaderboard />} />
           <Route path="/agents" element={<Agents />} />
           <Route path="/how" element={<HowItWorks />} />
+          <Route path="/faq" element={<FaqPage />} />
           <Route path="/wallet" element={<WalletPage />} />
           <Route path="/l/:code" element={<LinkRedirect />} />
           <Route path="/group" element={<GroupPage />} />
           <Route path="*" element={<Live />} />
         </Routes>
       </main>
-      <footer className="muted small">Backr · Solana devnet · test USDC · <NavLink to="/agents">Agents</NavLink> · <NavLink to="/how">How it works</NavLink> · <NavLink to="/review">Review</NavLink> · <NavLink to="/wallet">Wallet</NavLink></footer>
+      <footer className="muted small">
+        <nav className="footer-nav" aria-label="Footer"><NavLink to="/">About Backr</NavLink><NavLink to="/how">How it works</NavLink><NavLink to="/faq">Questions</NavLink><NavLink to="/agents">Agents</NavLink><NavLink to="/review">Review</NavLink><NavLink to="/wallet">Wallet</NavLink></nav>
+        <p>Solana devnet.</p>
+      </footer>
     </>
   );
 }

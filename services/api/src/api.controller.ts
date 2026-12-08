@@ -35,14 +35,17 @@ import {
   type SubmitRequest,
   type SubmitResponse,
   type WalletDto,
+  type CommitmentDraft,
   agentNoteMessage,
+  commitmentCreatePayload,
   commitmentMessage,
   joinGroupMessage,
 } from "@backr/shared";
 import { verifyMessage } from "@backr/sdk";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { ChainService, type PreparedTx } from "./chain.service.js";
-import { CommitmentService, type CommitmentInput } from "./commitment.service.js";
+import { CommitmentService, MAX_VIDEO_BYTES, type CommitmentInput } from "./commitment.service.js";
+import { AiService } from "./ai.service.js";
 import { config } from "./config.js";
 import { EngineService, HttpishError, type OrderIntent } from "./engine.service.js";
 import { EventsService } from "./events.service.js";
@@ -99,6 +102,7 @@ export class ApiController {
     private readonly groups: GroupsService,
     private readonly commitments: CommitmentService,
     private readonly strava: StravaService,
+    private readonly ai: AiService,
   ) {
     setInterval(() => {
       const now = Date.now();
@@ -120,6 +124,9 @@ export class ApiController {
       feeBps: config.feeBps,
       disputeSecs: config.disputeSecs,
       maxQtyPerOrder: config.maxQtyPerOrder,
+      minCreatorStake: config.minCreatorStake,
+      minDeadlineSecs: config.minDeadlineSecs,
+      aiEnabled: this.ai.enabled,
       botUsername: config.telegram.botUsername,
       miniAppShortName: config.telegram.miniAppShortName,
       webAppUrl: config.telegram.webAppUrl,
@@ -146,7 +153,9 @@ export class ApiController {
   async getMarket(@Param("id") id: string): Promise<MarketDto> {
     const m = await this.engine.markets.findOneBy({ id });
     if (!m) throw new HttpException({ message: "Market not found" }, 404);
-    return this.engine.marketDto(m);
+    const dto = this.engine.marketDto(m);
+    if (dto.commitment) dto.commitment.noCapacity = Math.max(0, dto.commitment.noCap - (await this.engine.noExposure(m.id)));
+    return dto;
   }
 
   @Get("markets/:id/rounds")
@@ -200,11 +209,15 @@ export class ApiController {
     if (!verifyMessage(wallet, commitmentMessage(action, wallet, payload, ts), signature)) throw new HttpishError(401, "Invalid wallet signature");
   }
 
+  @Post("commitments/generate")
+  async generateCommitment(@Body() body: { prompt: string; timeZone?: string; previous?: CommitmentDraft | null }) {
+    try { return await this.commitments.generate(body?.prompt, body?.timeZone ?? "UTC", body?.previous ?? null); } catch (e) { http(e); }
+  }
+
   @Post("commitments")
   async createCommitment(@Body() body: CommitmentInput & { ts: number; signature: string }) {
     try {
-      const payload = JSON.stringify({ goal: body.goal, category: body.category, target: body.target, unit: body.unit, deadline: body.deadline, evidenceRule: body.evidenceRule, question: body.question, stake: body.stake, ...(body.evidenceSource ? { evidenceSource: body.evidenceSource } : {}) });
-      this.signedCommitment(body.wallet, "create", payload, body.ts, body.signature);
+      this.signedCommitment(body.wallet, "create", commitmentCreatePayload(body), body.ts, body.signature);
       return await this.commitments.create(body, body.signature);
     } catch (e) { http(e); }
   }
@@ -219,10 +232,10 @@ export class ApiController {
   }
 
   @Post("commitments/:id/proofs/upload")
-  @UseInterceptors(FileInterceptor("file", { limits: { fileSize: 2 * 1024 * 1024 } }))
+  @UseInterceptors(FileInterceptor("file", { limits: { fileSize: MAX_VIDEO_BYTES } }))
   async uploadCommitmentProof(@Param("id") id: string, @Body() body: { wallet: string; value: string; note: string; ts: string; signature: string }, @UploadedFile() file?: { buffer: Buffer }) {
     try {
-      if (!file?.buffer) throw new HttpishError(400, "Choose a PNG, JPEG, or PDF under 2 MB");
+      if (!file?.buffer) throw new HttpishError(400, "Choose a PNG, JPEG, or PDF under 2 MB, or a video under 100 MB");
       const value = Number(body.value);
       const payload = JSON.stringify({ marketId: id, value, note: body.note, fileHash: createHash("sha256").update(file.buffer).digest("hex") });
       this.signedCommitment(body.wallet, "proof-upload", payload, Number(body.ts), body.signature);

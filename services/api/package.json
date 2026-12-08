@@ -9,20 +9,22 @@
     "start": "node --env-file-if-exists=../../.env dist/main.js",
     "dev": "tsc -p tsconfig.json && node --env-file-if-exists=../../.env dist/main.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "TSX_TSCONFIG_PATH=tsconfig.json ../../node_modules/.bin/tsx --test src/strava.service.test.ts"
+    "test": "cross-env TSX_TSCONFIG_PATH=tsconfig.json tsx --test src/strava.service.test.ts"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "latest",
+    "@backr/sdk": "workspace:*",
+    "@backr/shared": "workspace:*",
+    "@ffprobe-installer/ffprobe": "^2.1.2",
+    "@google/genai": "^3.7.0",
     "@nestjs/common": "^11.1.0",
     "@nestjs/core": "^11.1.0",
     "@nestjs/platform-express": "^11.1.0",
     "@nestjs/typeorm": "^11.0.0",
-    "@backr/sdk": "workspace:*",
-    "@backr/shared": "workspace:*",
     "@solana/spl-token": "^0.4.13",
     "@solana/web3.js": "^1.98.2",
     "better-sqlite3": "^12.2.0",
     "bs58": "^6.0.0",
+    "ffmpeg-static": "^5.3.0",
     "grammy": "^1.37.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
@@ -32,6 +34,7 @@
   "devDependencies": {
     "@types/express": "^5.0.0",
     "@types/node": "^24.0.0",
+    "cross-env": "^10.1.0",
     "typescript": "^5.9.0"
   }
 }

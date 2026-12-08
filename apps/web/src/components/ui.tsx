@@ -1,8 +1,26 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { type ActivityDto, type MarketDto, displayPrices, formatShares, formatUsdc } from "@backr/sdk";
+import { type ActivityDto, type CommitmentEvidenceSource, type MarketDto, displayPrices, formatShares, formatUsdc, trustLevel } from "@backr/sdk";
 import { useActivity, useWalletInfo } from "../api";
 import { useBackrWallet } from "../wallet";
+
+/** How each market's result is checked, in the words used everywhere in the app. */
+export const SOURCE_LABEL: Record<CommitmentEvidenceSource, string> = {
+  webpage: "AI results-page check",
+  strava: "Strava activities",
+  video: "AI video check",
+  manual: "Manual review",
+};
+export const TRUST_LABEL = { independent: "Independently verified", creator: "Creator evidence" } as const;
+export const TRUST_HELP = {
+  independent: "A third party records the result. The agent can propose it on its own.",
+  creator: "Only the creator can produce the proof. A reviewer confirms every result, and NO is capped at half the stake.",
+} as const;
+
+export function TrustBadge({ source }: { source: CommitmentEvidenceSource }) {
+  const level = trustLevel(source);
+  return <span className={`trust-badge trust-${level}`} title={TRUST_HELP[level]}>{TRUST_LABEL[level]}</span>;
+}
 
 export function useNow(ms = 500) {
   const [now, setNow] = useState(Date.now());
@@ -41,7 +59,7 @@ export function StatusPill({ status, outcome }: { status: MarketDto["status"]; o
     <span className={`pill ${cls}`}>
       {status === "open" && <i className="dot-live" />}
       {STATUS_LABEL[status]}
-      {outcome && (status === "finalized" || status === "result_proposed") ? ` · ${outcome}` : ""}
+      {outcome && (status === "finalized" || status === "result_proposed") ? `: ${outcome}` : ""}
     </span>
   );
 }
@@ -53,9 +71,9 @@ export function MarketCard({ m }: { m: MarketDto }) {
     const progress = Math.min(100, Math.max(0, c.target ? (c.progress / c.target) * 100 : 0));
     return (
       <Link to={`/m/${encodeURIComponent(m.id)}`} className="market-tile">
-        <div className="tile-top"><span className={`category-tag category-${c.category.toLowerCase()}`}>{c.category}</span><StatusPill status={m.status} outcome={m.outcome} /></div>
+        <div className="tile-top"><span className="row tile-tags"><span className={`category-tag category-${c.category.toLowerCase()}`}>{c.category}</span><TrustBadge source={c.evidenceSource} /></span><StatusPill status={m.status} outcome={m.outcome} /></div>
         <h3>{m.question}</h3>
-        <p className="tile-creator">By {c.creator.slice(0, 4)}...{c.creator.slice(-4)} <span>·</span> Due {new Date(m.closeAt).toLocaleDateString([], { month: "short", day: "numeric" })}</p>
+        <p className="tile-creator">Closes {new Date(m.closeAt).toLocaleDateString([], { month: "short", day: "numeric" })}</p>
         <div className="tile-progress"><div className="row between small"><span>Progress</span><b>{c.progress} / {c.target} {c.unit}</b></div><div className="progress-track"><span style={{ width: `${progress}%` }} /></div></div>
         <div className="tile-prices"><div className="tile-price yes"><span>Yes</span><b>{p.yes}¢</b></div><div className="tile-price no"><span>No</span><b>{p.no}¢</b></div></div>
         <div className="tile-bottom"><span>{formatShares(m.matchedVolume)} shares traded</span><span>{c.stake > 0 ? `${usd(c.stake)} creator stake` : "Test USDC"}</span></div>

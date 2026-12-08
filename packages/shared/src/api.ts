@@ -44,11 +44,28 @@ export interface MarketDto {
   commitment?: CommitmentDto;
 }
 
-export type CommitmentCategory = "Fitness" | "Learning" | "Building" | "Creative" | "Other";
-export type CommitmentEvidenceSource = "manual" | "strava";
+export const COMMITMENT_CATEGORIES = ["Fitness", "Learning", "Building", "Gaming", "Creative", "Other"] as const;
+export type CommitmentCategory = (typeof COMMITMENT_CATEGORIES)[number];
+/** How the result is checked: manual proof (human review), Strava data, AI-checked video, or a public results page. */
+export type CommitmentEvidenceSource = "manual" | "strava" | "video" | "webpage";
+
+/**
+ * How far the outcome is from the creator's own hands.
+ * - independent: a third party records the result (a public results page, Strava activity data).
+ *   The agent may propose the result itself.
+ * - creator: the creator produces the only evidence (their own video or report). A deliberate
+ *   failure can't be told apart from a real one, so a human confirms every result and NO is capped lower.
+ */
+export type TrustLevel = "independent" | "creator";
+export const trustLevel = (source: CommitmentEvidenceSource | null | undefined): TrustLevel =>
+  source === "webpage" || source === "strava" ? "independent" : "creator";
+/** 1 = the creator's own effort decides; 2 = the creator takes part and a public third party decides. */
+export type MarketClass = 1 | 2;
+export type ReviewStatus = "tracking" | "awaiting_proof" | "resolving" | "under_review" | "disputed" | "resolved";
 export interface CommitmentDto {
   creator: string;
   category: CommitmentCategory;
+  marketClass: MarketClass;
   goal: string;
   target: number;
   unit: string;
@@ -56,11 +73,27 @@ export interface CommitmentDto {
   evidenceRule: string;
   evidenceSource: CommitmentEvidenceSource;
   evidenceSyncedAt: number | null;
+  /** latest time the result should be known (ms); the agent checks between closeAt and resolveBy */
+  resolveBy: number;
+  /** webpage markets: the public page that announces the result */
+  resolutionUrl: string | null;
+  /** webpage markets: what must appear on the results page for YES */
+  resolutionCriteria: string | null;
+  /** webpage markets: the creator's own page (submission, repo) that carries the challenge code */
+  entityUrl: string | null;
+  /** code the creator shows in video proof or puts on their entity page */
+  challengeCode: string | null;
   stake: number;
-  reviewStatus: "tracking" | "awaiting_proof" | "under_review" | "disputed" | "resolved";
+  /** NO shares (micro-shares) that can still be bought; present on single-market reads */
+  noCapacity?: number;
+  /** total NO shares allowed (micro-shares) */
+  noCap: number;
+  reviewStatus: ReviewStatus;
   aiVerdict: SideName | "INCONCLUSIVE" | null;
   aiReason: string | null;
   aiConfidence: number | null;
+  /** short quote or observation the AI based its verdict on */
+  aiEvidence: string | null;
   disputeBy: string | null;
   disputeReason: string | null;
   disputeBond: number;
@@ -70,12 +103,28 @@ export interface CommitmentDraft {
   goal: string;
   target: number;
   unit: string;
+  /** trading closes (ms) */
   deadline: number;
   evidenceRule: string;
   question: string;
   rules: string;
   aiAssisted: boolean;
+  category?: CommitmentCategory;
+  marketClass?: MarketClass;
+  resolveBy?: number;
+  evidenceSource?: CommitmentEvidenceSource;
+  resolutionUrl?: string | null;
+  resolutionCriteria?: string | null;
+  entityUrl?: string | null;
+  challengeCode?: string;
+  /** suggested creator stake, base units */
+  suggestedStake?: number;
+  /** one line on why the agent shaped the market this way */
+  note?: string;
 }
+
+/** Result of turning a plain-language challenge into a market. */
+export type MarketGeneration = { ok: true; draft: CommitmentDraft } | { ok: false; reason: string };
 
 export interface CommitmentProofDto {
   id: string;
@@ -114,6 +163,50 @@ export interface CreatorProfileDto {
 
 export function commitmentMessage(action: string, wallet: string, payload: string, ts: number): string {
   return `backr\n${action}\n${wallet}\n${ts}\n${payload}`;
+}
+
+/** Fields a creator signs when publishing a commitment market. */
+export interface CommitmentCreateFields {
+  goal: string;
+  category: CommitmentCategory;
+  target: number;
+  unit: string;
+  deadline: number;
+  evidenceRule: string;
+  question: string;
+  stake: number;
+  evidenceSource?: CommitmentEvidenceSource;
+  marketClass?: MarketClass;
+  resolveBy?: number;
+  resolutionUrl?: string | null;
+  resolutionCriteria?: string | null;
+  entityUrl?: string | null;
+  challengeCode?: string;
+}
+
+/** Canonical JSON the creator signs for "create"; the SDK and the API must build it identically. */
+export function commitmentCreatePayload(f: CommitmentCreateFields): string {
+  return JSON.stringify({
+    goal: f.goal,
+    category: f.category,
+    target: f.target,
+    unit: f.unit,
+    deadline: f.deadline,
+    evidenceRule: f.evidenceRule,
+    question: f.question,
+    stake: f.stake,
+    ...(f.evidenceSource ? { evidenceSource: f.evidenceSource } : {}),
+    ...(f.challengeCode
+      ? {
+          marketClass: f.marketClass ?? 1,
+          resolveBy: f.resolveBy ?? f.deadline,
+          resolutionUrl: f.resolutionUrl ?? null,
+          resolutionCriteria: f.resolutionCriteria ?? null,
+          entityUrl: f.entityUrl ?? null,
+          challengeCode: f.challengeCode,
+        }
+      : {}),
+  });
 }
 
 export interface RoundDto {
@@ -237,6 +330,10 @@ export interface ConfigDto {
   feeBps: number;
   disputeSecs: number;
   maxQtyPerOrder: number;
+  /** base units */
+  minCreatorStake: number;
+  minDeadlineSecs: number;
+  aiEnabled: boolean;
   botUsername: string | null;
   miniAppShortName: string | null;
   webAppUrl: string | null;

@@ -6,10 +6,9 @@ import {
   type ActivityDto,
   type AgentDto,
   type ConfigDto,
-  type CommitmentCategory,
   type CommitmentCommentDto,
+  type CommitmentCreateFields,
   type CommitmentDraft,
-  type CommitmentEvidenceSource,
   type CommitmentProofDto,
   type CreatorProfileDto,
   type GroupLeaderboardDto,
@@ -17,6 +16,7 @@ import {
   type LinkDto,
   type MarketDto,
   type MarketEvidenceDto,
+  type MarketGeneration,
   type OrderDto,
   type PositionDto,
   type PrepareResponse,
@@ -26,6 +26,7 @@ import {
   type SubmitResponse,
   type WalletDto,
   agentNoteMessage,
+  commitmentCreatePayload,
   commitmentMessage,
   joinGroupMessage,
 } from "@backr/shared";
@@ -49,18 +50,8 @@ export interface PlaceOrderInput {
   shares: number;
 }
 
-export interface CreateCommitmentInput {
-  goal: string;
-  category: CommitmentCategory;
-  target: number;
-  unit: string;
-  deadline: number;
-  evidenceRule: string;
-  evidenceSource?: CommitmentEvidenceSource;
-  question: string;
-  /** test USDC base units; on-chain mode currently requires zero */
-  stake: number;
-}
+/** Stake is in test USDC base units; on-chain mode currently requires zero. */
+export type CreateCommitmentInput = CommitmentCreateFields;
 
 export class BackrClient {
   readonly baseUrl: string;
@@ -160,10 +151,14 @@ export class BackrClient {
     return this.req<WalletDto>("POST", "/api/faucet", { wallet });
   }
 
+  /** Turn a plain-language challenge into a draft market (or a reason it can't be one). */
+  generateCommitment(prompt: string, opts: { timeZone?: string; previous?: CommitmentDraft | null } = {}) {
+    return this.req<MarketGeneration>("POST", "/api/commitments/generate", { prompt, timeZone: opts.timeZone ?? "UTC", previous: opts.previous ?? null });
+  }
+
   async createCommitment(signer: BackrSigner, input: CreateCommitmentInput): Promise<MarketDto> {
     const ts = Date.now();
-    const payload = JSON.stringify({ goal: input.goal, category: input.category, target: input.target, unit: input.unit, deadline: input.deadline, evidenceRule: input.evidenceRule, question: input.question, stake: input.stake, ...(input.evidenceSource ? { evidenceSource: input.evidenceSource } : {}) });
-    const signature = await signer.signMessage(commitmentMessage("create", signer.address, payload, ts));
+    const signature = await signer.signMessage(commitmentMessage("create", signer.address, commitmentCreatePayload(input), ts));
     return this.req("POST", "/api/commitments", { wallet: signer.address, ...input, ts, signature });
   }
   async connectStrava(signer: BackrSigner) {
@@ -189,7 +184,9 @@ export class BackrClient {
   }
   async uploadCommitmentProof(signer: BackrSigner, marketId: string, value: number, note: string, file: File): Promise<CommitmentProofDto> {
     const bytes = await file.arrayBuffer();
-    if (bytes.byteLength > 2 * 1024 * 1024) throw new Error("Proof file must be 2 MB or smaller");
+    const isVideo = /^video\//.test(file.type) || /\.(mp4|mov|webm)$/i.test(file.name);
+    const limit = isVideo ? 100 * 1024 * 1024 : 2 * 1024 * 1024;
+    if (bytes.byteLength > limit) throw new Error(isVideo ? "Proof video must be 100 MB or smaller" : "Proof images and PDFs must be 2 MB or smaller");
     const digest = await globalThis.crypto.subtle.digest("SHA-256", bytes);
     const fileHash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
     const ts = Date.now();

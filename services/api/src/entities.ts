@@ -3,7 +3,7 @@
  * mirroring on-chain state, computed with the same pure functions as the program (@backr/shared).
  */
 import { Column, Entity, Index, PrimaryColumn, PrimaryGeneratedColumn } from "typeorm";
-import type { CommitmentCategory, CommitmentEvidenceSource, MarketStatus, OrderStatus, SideName } from "@backr/shared";
+import type { CommitmentCategory, CommitmentEvidenceSource, MarketClass, MarketStatus, OrderStatus, ReviewStatus, SideName } from "@backr/shared";
 
 @Entity("markets")
 @Index(["marketNonce", "status"])
@@ -59,10 +59,21 @@ export class MarketEntity {
   @Column("simple-json", { nullable: true }) stravaEvidence: { athleteId: string; activities: { id: number; startDate: string; distanceMeters: number }[] } | null;
   @Column("integer", { nullable: true }) creatorStake: number | null;
   @Column("boolean", { default: false }) stakeSettled: boolean;
-  @Column("text", { nullable: true }) reviewStatus: "tracking" | "awaiting_proof" | "under_review" | "disputed" | "resolved" | null;
+  @Column("text", { nullable: true }) reviewStatus: ReviewStatus | null;
   @Column("text", { nullable: true }) aiVerdict: SideName | "INCONCLUSIVE" | null;
   @Column("text", { nullable: true }) aiReason: string | null;
   @Column("real", { nullable: true }) aiConfidence: number | null;
+  @Column("text", { nullable: true }) aiEvidence: string | null;
+  /** 1 = own effort, 2 = judged by a public third party */
+  @Column("integer", { default: 1 }) marketClass: MarketClass;
+  /** latest time the result should be known (ms) */
+  @Column("integer", { nullable: true }) resolveBy: number | null;
+  @Column("text", { nullable: true }) resolutionUrl: string | null;
+  @Column("text", { nullable: true }) resolutionCriteria: string | null;
+  @Column("text", { nullable: true }) entityUrl: string | null;
+  @Column("text", { nullable: true }) challengeCode: string | null;
+  /** last time the resolver agent checked this market (ms) */
+  @Column("integer", { nullable: true }) resolveCheckedAt: number | null;
   @Column("text", { nullable: true }) disputeBy: string | null;
   @Column("text", { nullable: true }) disputeReason: string | null;
   @Column("integer", { default: 0 }) disputeBond: number;
@@ -81,12 +92,14 @@ export class CommitmentProofEntity {
   @Column("integer") createdAt: number;
 }
 
+export type ProofMime = "image/png" | "image/jpeg" | "application/pdf" | "video/mp4" | "video/quicktime" | "video/webm";
+
 @Entity("commitment_files")
 export class CommitmentFileEntity {
   @PrimaryColumn("text") id: string;
   @Column("text") marketId: string;
   @Column("text") wallet: string;
-  @Column("text") mime: "image/png" | "image/jpeg" | "application/pdf";
+  @Column("text") mime: ProofMime;
   @Column("integer") bytes: number;
   @Column("text") sha256: string;
   @Column("integer") createdAt: number;
