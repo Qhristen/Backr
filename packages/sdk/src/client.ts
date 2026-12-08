@@ -159,7 +159,13 @@ export class BackrClient {
   async createCommitment(signer: BackrSigner, input: CreateCommitmentInput): Promise<MarketDto> {
     const ts = Date.now();
     const signature = await signer.signMessage(commitmentMessage("create", signer.address, commitmentCreatePayload(input), ts));
-    return this.req("POST", "/api/commitments", { wallet: signer.address, ...input, ts, signature });
+    // On Solana the stake moves into escrow in a transaction the creator co-signs (the keeper pays the fee).
+    let stake: { stakeIntentId?: string; stakeTx?: string } = {};
+    if (input.stake > 0) {
+      const prep = await this.req<{ mode: "sim" } | { mode: "solana"; intentId: string; tx: string }>("POST", "/api/commitments/stake/prepare", { wallet: signer.address, amount: input.stake });
+      if (prep.mode === "solana") stake = { stakeIntentId: prep.intentId, stakeTx: await signer.signTransaction(prep.tx) };
+    }
+    return this.req("POST", "/api/commitments", { wallet: signer.address, ...input, ...stake, ts, signature });
   }
   async connectStrava(signer: BackrSigner) {
     const ts = Date.now();

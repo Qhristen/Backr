@@ -214,6 +214,11 @@ export class ApiController {
     try { return await this.commitments.generate(body?.prompt, body?.timeZone ?? "UTC", body?.previous ?? null); } catch (e) { http(e); }
   }
 
+  @Post("commitments/stake/prepare")
+  async prepareStake(@Body() body: { wallet: string; amount: number }) {
+    try { return await this.commitments.prepareStake(String(body?.wallet ?? ""), Number(body?.amount)); } catch (e) { http(e); }
+  }
+
   @Post("commitments")
   async createCommitment(@Body() body: CommitmentInput & { ts: number; signature: string }) {
     try {

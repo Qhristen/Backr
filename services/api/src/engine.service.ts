@@ -560,8 +560,16 @@ export class EngineService implements OnModuleInit, OnModuleDestroy {
    * fail on purpose for free.
    */
   private async settleCreatorStake(m: MarketEntity, outcome: "YES" | "NO" | "VOID", _positions: PositionEntity[]) {
-    if (!m.creator || !m.creatorStake || m.stakeSettled || this.chain.enabled) return;
-    if (outcome === "NO") await this.creditTreasury(m.creatorStake);
+    if (!m.creator || !m.creatorStake || m.stakeSettled) return;
+    if (this.chain.enabled) {
+      // Devnet: the stake sits in the keeper-held escrow account; pay it out on-chain.
+      try {
+        await this.chain.settleStake(m.creator, m.creatorStake, outcome === "NO", `settle stake ${m.id} (${outcome})`);
+      } catch (e) {
+        this.log.error(`stake settlement for ${m.id} failed; retry by hand: ${(e as Error).message}`);
+        return;
+      }
+    } else if (outcome === "NO") await this.creditTreasury(m.creatorStake);
     else await this.wallets.increment({ wallet: m.creator }, "balance", m.creatorStake);
     m.stakeSettled = true;
     await this.addActivity("finalized", outcome === "NO" ? `Creator stake forfeited to the treasury after NO: ${(m.creatorStake / 1e6).toFixed(2)} test USDC` : `Creator stake returned: ${(m.creatorStake / 1e6).toFixed(2)} test USDC`, { marketId: m.id, wallet: m.creator });
