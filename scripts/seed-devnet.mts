@@ -118,11 +118,11 @@ async function run() {
       entityUrl: ENTRY_URL, challengeCode: HACKATHON_CODE, price: 38, rounds: 8, size: [2, 6],
     },
     {
-      key: "celeste", creator: "maya", category: "Gaming", source: "video", stake: 15,
-      goal: "Beat Celeste Chapter 7 (The Summit) with no assist mode", target: 1, unit: "chapter",
-      question: "Will Maya beat Celeste Chapter 7, The Summit, with no assist mode by Dec 13, 2026?",
-      deadline: at("2026-12-13T20:00:00Z"), resolveBy: at("2026-12-14T20:00:00Z"),
-      evidenceRule: "One continuous video of the final summit screen with the challenge code on paper in frame and assist mode visibly off.",
+      key: "gta6", creator: "maya", category: "Gaming", source: "video", stake: 15,
+      goal: "Finish the GTA 6 story mode", target: 1, unit: "story completion",
+      question: "Will Maya finish the GTA 6 story mode by Dec 20, 2026?",
+      deadline: at("2026-12-20T22:00:00Z"), resolveBy: at("2026-12-21T22:00:00Z"),
+      evidenceRule: "A continuous video of the final mission ending into the credits, with the challenge code on paper in frame, plus the story progress shown in the pause menu.",
       challengeCode: code(), price: 64, rounds: 7, size: [1, 4],
     },
     {
@@ -223,8 +223,8 @@ async function chatter(s: Record<Persona, any>, ids: Record<string, string>) {
   const say = (p: Persona, k: string, t: string) => api.postCommitmentComment(s[p], ids[k]!, t).catch((e: Error) => log(`comment: ${e.message}`));
   await api.submitCommitmentProof(s.kofi, ids.run!, 12.4, "Two runs so far: 7.1 km Monday and 5.3 km this morning.", null).catch((e: Error) => log(`proof: ${e.message}`));
   await api.submitCommitmentProof(s.lena, ids.book!, 5, "Done with part one, chapters 1 to 5. Notes for each chapter are written up.", null).catch((e: Error) => log(`proof: ${e.message}`));
-  await say("theo", "celeste", "Chapter 7 B-side is brutal. You have a week though, I'm in on YES.");
-  await say("ravi", "celeste", "Grabbed some NO. That last climb ate three of my evenings.");
+  await say("theo", "gta6", "She's been streaming it every night since launch. Easy YES.");
+  await say("ravi", "gta6", "The story is long and Christmas is busy. Grabbed some NO.");
   await say("june", "hackathon", "Results are due Dec 17. Holding a small YES until then.");
   await say("ravi", "hackathon", "Strong field this time. NO at these prices feels fair.");
   await say("theo", "run", "12 km already? Easy YES if the knee holds up.");

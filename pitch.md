@@ -31,7 +31,7 @@ Main track (Perps and Prediction Markets).
 
 ## About
 
-Backr turns a personal goal into a small prediction market. You say "I'll beat World 3 of Celeste by Friday". An AI agent turns it into a YES/NO market with a clear way to check the result. You stake on yourself, your friends trade YES or NO, and when time is up the agent checks the proof. Solana settles it.
+Backr turns a personal goal into a small prediction market. You say "I'll finish the GTA 6 story by December 20". An AI agent turns it into a YES/NO market with a clear way to check the result. You stake on yourself, your friends trade YES or NO, and when time is up the agent checks the proof. Solana settles it.
 
 ### The problem
 
