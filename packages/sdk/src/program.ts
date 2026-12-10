@@ -2,7 +2,7 @@
  * Anchor instruction builders for programs/backr (server side: keeper + transaction preparation).
  *
  * The IDL is produced by `anchor build` in the Solana environment and copied to
- * packages/sdk/src/idl/backr.json (see docs/SOLANA_HANDOFF.md). It is passed in at runtime so this
+ * packages/sdk/src/idl/backr.json (see "Solana program" in README.md). It is passed in at runtime so this
  * package builds before the IDL exists; method/account names follow Anchor camelCase conventions.
  */
 import { AnchorProvider, BN, type Idl, Program, type Wallet } from "@anchor-lang/core";

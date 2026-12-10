@@ -14,3 +14,7 @@ target/
 test-ledger/
 data/proofs/
 .DS_Store
+
+# Kept local only
+pitch.md
+docs/
