@@ -1,5 +1,5 @@
 /**
- * Wallets: a one-click devnet burner (default; stored in localStorage and Telegram CloudStorage —
+ * Wallets: a one-click devnet browser wallet (default; stored in localStorage and Telegram CloudStorage —
  * devnet only, never reuse for mainnet) or an external wallet via Wallet Adapter (Phantom, Solflare).
  * The keeper pays fees, so users need no SOL.
  */
@@ -17,12 +17,28 @@ interface WalletCtx {
   signer: BackrSigner | null;
   address: string | null;
   kind: "burner" | "external" | null;
+  /** a browser wallet is saved on this device (it may be behind a connected external wallet) */
+  hasBurner: boolean;
   createBurner(): Promise<void>;
+  /** restore a browser wallet from a base58 private key (Phantom export) or a JSON byte array */
+  importBurner(secret: string): void;
   forgetBurner(): void;
+  /** base58 private key of the browser wallet; importable in Phantom and Solflare */
   burnerSecret(): string | null;
+  /** disconnect the external wallet; the browser wallet, if any, takes over */
+  disconnectExternal(): Promise<void>;
 }
 
 const Ctx = createContext<WalletCtx | null>(null);
+
+/** Faucet and wallet errors in plain words. */
+export function walletErrorText(e: unknown): string {
+  const m = (e as Error)?.message ?? String(e);
+  if (/1000\+ test USDC|Faucet limit/i.test(m)) return "You already have 1000+ test USDC, the faucet limit.";
+  if (/insufficient lamports|Simulation failed|HTTP 5\d\d/i.test(m)) return "The test USDC faucet is busy. Try again in a minute.";
+  if (/failed to fetch|network/i.test(m)) return "Can't reach Backr right now. Check your connection and try again.";
+  return m.split("\n")[0];
+}
 
 export function BackrWalletProvider({ children }: { children: ReactNode }) {
   const adapter = useWallet();
@@ -32,7 +48,7 @@ export function BackrWalletProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const address = adapter.connected ? adapter.publicKey?.toBase58() ?? null : null;
-    if (address && address !== lastExternal.current) success("External wallet connected.");
+    if (address && address !== lastExternal.current) success("Wallet connected.");
     lastExternal.current = address;
   }, [adapter.connected, adapter.publicKey, success]);
 
@@ -57,16 +73,32 @@ export function BackrWalletProvider({ children }: { children: ReactNode }) {
     await api.linkTelegram(s, tg.initData).catch(() => undefined);
   }, []);
 
-  const createBurner = useCallback(async () => {
-    const s = KeypairSigner.generate();
+  const save = useCallback((s: KeypairSigner) => {
     const raw = JSON.stringify(s.secretKey());
     localStorage.setItem(KEY, raw);
     cloudSet(KEY, raw);
     setBurner(s);
-    success("Devnet wallet created.");
-    await api.faucet(s.address).catch(() => undefined);
+  }, []);
+
+  const createBurner = useCallback(async () => {
+    const s = KeypairSigner.generate();
+    save(s);
+    try {
+      await api.faucet(s.address);
+      success("Wallet created with 100 test USDC.");
+    } catch (e) {
+      success(`Wallet created. ${walletErrorText(e)}`);
+    }
     await linkTelegram(s);
-  }, [linkTelegram, success]);
+  }, [linkTelegram, save, success]);
+
+  const importBurner = useCallback(
+    (secret: string) => {
+      save(KeypairSigner.fromString(secret));
+      success("Wallet restored on this device.");
+    },
+    [save, success],
+  );
 
   const forgetBurner = useCallback(() => {
     localStorage.removeItem(KEY);
@@ -76,6 +108,11 @@ export function BackrWalletProvider({ children }: { children: ReactNode }) {
     setBurner(null);
     success("Browser wallet removed from this device.");
   }, [success]);
+
+  const disconnectExternal = useCallback(async () => {
+    await adapter.disconnect().catch(() => undefined);
+    success("Wallet disconnected.");
+  }, [adapter, success]);
 
   const external = useMemo(
     () => (adapter.connected && adapter.publicKey ? new AdapterSigner(adapter as any) : null),
@@ -91,9 +128,12 @@ export function BackrWalletProvider({ children }: { children: ReactNode }) {
     signer,
     address: signer?.address ?? null,
     kind: external ? "external" : burner ? "burner" : null,
+    hasBurner: !!burner,
     createBurner,
+    importBurner,
     forgetBurner,
-    burnerSecret: () => (burner ? JSON.stringify(burner.secretKey()) : null),
+    burnerSecret: () => burner?.secretBase58() ?? null,
+    disconnectExternal,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

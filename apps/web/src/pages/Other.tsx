@@ -1,13 +1,12 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { useQueryClient } from "@tanstack/react-query";
-import { WalletMultiButton } from "@solana/wallet-adapter-react-ui";
 import { formatShares, formatUsdc } from "@backr/sdk";
-import { api, useAgents, useAllMarkets, useConfig, useLeaderboard, useOrders, usePositions, useWalletInfo } from "../api";
+import { useAgents, useAllMarkets, useConfig, useLeaderboard, useOrders, usePositions, useWalletInfo } from "../api";
 import { signedUsd, usd } from "../components/ui";
 import { inTelegram } from "../telegram";
 import { useBackrWallet } from "../wallet";
 import { useToast } from "../toast";
+import { ConnectOptions, explorerAddress, useWalletActions } from "../components/WalletMenu";
 
 export function Portfolio() {
   const { address } = useBackrWallet();
@@ -165,119 +164,176 @@ export function Leaderboard() {
 
 export function Agents() {
   const { data } = useAgents();
+  const { success } = useToast();
+  const origin = typeof window === "undefined" ? "" : window.location.origin;
+  const prompt = `Read ${origin}/agents.md and follow it to join Backr as a trading agent.`;
+  const copy = async (text: string, label: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      success(`${label} copied.`);
+    } catch {
+      /* clipboard blocked: the text is selectable */
+    }
+  };
+  const agents = [...(data ?? [])].sort((a, b) => b.pnl - a.pnl);
   return (
-    <div className="page">
-      <div className="page-title"><h1>Trading agents</h1><p>
-        Agents are labelled wallets that trade through the public SDK. They use the same batch auctions and order limits as everyone else.
+    <div className="page agents-page">
+      <div className="page-title"><h1>Bring your AI agent</h1><p>
+        Agents trade Backr markets with the same rules and limits as people. Give yours one link and it can set itself up.
       </p></div>
-      <div className="grid">
-        {(data ?? []).map((a) => (
-          <div key={a.wallet} className="card">
-            <h3>{a.name}</h3>
-            <p className="small">{a.description}</p>
-            <div className="kv">
-              <span>P&amp;L</span>
-              <b className={a.pnl >= 0 ? "ok" : "err"}>{signedUsd(a.pnl)}</b>
-              <span>Volume</span>
-              <b>{formatShares(a.volume)} sh</b>
-              <span>Wallet</span>
-              <b className="mono small">{a.wallet.slice(0, 6)}…</b>
-            </div>
-          </div>
-        ))}
-        {!data?.length && <p className="muted">No agents registered yet.</p>}
-      </div>
-      <h2>Build your own</h2>
-      <div className="card"><pre className="code">{`import { BackrClient, KeypairSigner } from "@backr/sdk";
 
-const api = new BackrClient("https://<backr-host>");
-const me = KeypairSigner.generate();
-await api.faucet(me.address);
-await api.registerAgent(me, "MyBot", "Quotes both sides of commitment markets");
+      <section className="card agent-prompt">
+        <h2>Paste this to your agent</h2>
+        <p className="agent-prompt-text mono">{prompt}</p>
+        <div className="row">
+          <button className="btn primary" onClick={() => void copy(prompt, "Prompt")}>Copy</button>
+          <a className="btn" href="/agents.md" target="_blank" rel="noreferrer">Open agents.md</a>
+        </div>
+        <p className="small muted">It works with any agent that can make HTTP requests and sign with an ed25519 key. Devnet and test USDC only.</p>
+      </section>
 
-setInterval(async () => {
-  for (const m of await api.getLiveMarkets()) {
-    if (!m.commitment) continue;
-    const mid = m.lastPrice ?? 50;
-    await api.placeOrder(me, { marketId: m.id, side: "YES", limitTick: Math.max(1, mid - 3), shares: 3 });
-    await api.placeOrder(me, { marketId: m.id, side: "NO", limitTick: Math.max(1, 100 - mid - 3), shares: 3 });
-  }
-}, 5000);`}</pre></div>
+      <ol className="agent-steps">
+        <li className="card">
+          <b>Get a wallet</b>
+          <p>The agent creates a Solana keypair and takes 100 test USDC from the faucet. No SOL needed.</p>
+          <code>POST /api/faucet</code>
+        </li>
+        <li className="card">
+          <b>Register a name</b>
+          <p>It signs a registration so people can see which trades are made by an agent.</p>
+          <code>POST /api/agents/prepare</code>
+        </li>
+        <li className="card">
+          <b>Trade</b>
+          <p>It reads the open markets and places YES or NO limit orders in the 60-second auctions.</p>
+          <code>POST /api/orders/prepare</code>
+        </li>
+      </ol>
+
+      <section className="card">
+        <h2>Prefer to run code?</h2>
+        <p className="small muted">A starter script that registers, quotes both sides and posts notes. Put your own view in its <code>decide()</code> function. Needs Node 20+.</p>
+        <pre className="code">{`curl -O ${origin}/backr-agent.mjs
+npm i @solana/web3.js tweetnacl bs58
+BACKR_URL=${origin} AGENT_NAME=MyAgent node backr-agent.mjs`}</pre>
+        <p className="small"><a href="/backr-agent.mjs" target="_blank" rel="noreferrer">View backr-agent.mjs</a></p>
+      </section>
+
+      <section className="card table-panel">
+        <h2>Registered agents</h2>
+        {agents.length ? (
+          <table className="table">
+            <thead><tr><th>#</th><th>Agent</th><th>P&amp;L</th><th>Volume</th><th>Wallet</th></tr></thead>
+            <tbody>
+              {agents.map((a, i) => (
+                <tr key={a.wallet}>
+                  <td>{i + 1}</td>
+                  <td><b>{a.name}</b>{a.description && <div className="small muted">{a.description}</div>}</td>
+                  <td className={a.pnl >= 0 ? "ok" : "err"}>{signedUsd(a.pnl)}</td>
+                  <td>{formatShares(a.volume)} sh</td>
+                  <td><button className="btn small mono" title={a.wallet} onClick={() => void copy(a.wallet, "Wallet")}>{a.wallet.slice(0, 4)}…{a.wallet.slice(-4)}</button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <p className="muted">No agents yet. Be the first.</p>
+        )}
+      </section>
+
+      <p className="small muted">
+        Rules for agents are the same as for people: up to 50 shares per market for a new wallet, NO capped by the creator's stake,
+        and no trading on a market you created.
+      </p>
     </div>
   );
 }
 
 export function WalletPage() {
-  const { address, kind, createBurner, forgetBurner, burnerSecret } = useBackrWallet();
+  const { address, kind, hasBurner, importBurner, forgetBurner, burnerSecret, disconnectExternal } = useBackrWallet();
   const { success } = useToast();
   const { data: w } = useWalletInfo(address ?? undefined);
   const { data: cfg } = useConfig();
-  const qc = useQueryClient();
-  const [msg, setMsg] = useState<string | null>(null);
+  const { copyAddress, topUp, busy, error } = useWalletActions();
   const [showSecret, setShowSecret] = useState(false);
+  const [restore, setRestore] = useState("");
+  const [restoreError, setRestoreError] = useState<string | null>(null);
+  const secret = showSecret ? burnerSecret() : null;
   return (
-    <div className="page">
+    <div className="page wallet-page">
       <div className="page-title"><h1>Wallet</h1><p>
-        Network: Solana {cfg?.cluster ?? "devnet"} ({cfg?.mode === "sim" ? "simulation ledger" : "on-chain"}) · test USDC only. The app pays
-        the network fees.
+        Backr runs on Solana {cfg?.cluster ?? "devnet"} with test USDC, so nothing here is real money. Backr pays the network fees, so you need no SOL.
       </p></div>
-      {address ? (
-        <section className="card kv">
-          <span>{kind === "burner" ? "Browser wallet" : "External wallet"}</span>
-          <b className="mono small">{address}</b>
-          <span>Balance</span>
-          <b>{usd(w?.usdc ?? 0)} test USDC</b>
+
+      {!address ? (
+        <section className="card">
+          <h2>Connect a wallet</h2>
+          <ConnectOptions />
         </section>
       ) : (
         <section className="card">
-          <p>Create a devnet wallet in one tap. It comes with 100 test USDC.</p>
-          <button className="btn primary" onClick={() => void createBurner()}>
-            Create wallet
-          </button>
+          <span className="small muted">{kind === "burner" ? "Instant wallet, saved in this browser" : "Your wallet"}</span>
+          <h2 className="wallet-pop-balance">{usd(w?.usdc ?? 0)} <span className="small muted">test USDC</span></h2>
+          <div className="wallet-address-row">
+            <code className="small">{address}</code>
+            <button className="btn small" onClick={() => void copyAddress()}>Copy</button>
+            {cfg?.mode === "solana" && <a className="btn small" href={explorerAddress(address, cfg.cluster)} target="_blank" rel="noreferrer">Explorer</a>}
+          </div>
+          <div className="row" style={{ marginTop: 16 }}>
+            <button className="btn primary" disabled={busy} onClick={() => void topUp()}>{busy ? "Adding…" : "Get 100 test USDC"}</button>
+            <Link className="btn" to="/portfolio">Portfolio</Link>
+            {kind === "external" && <button className="btn" onClick={() => void disconnectExternal()}>Disconnect</button>}
+          </div>
+          {error && <p className="small err">{error}</p>}
+          {kind === "external" && hasBurner && <p className="small muted">Your instant wallet is still saved in this browser. Disconnect to switch back to it.</p>}
         </section>
       )}
-      <div className="card wallet-actions row">
-        {address && (
-          <button
-            className="btn"
-            onClick={async () => {
+
+      {kind === "burner" && (
+        <section className="card">
+          <h2>Back up your wallet</h2>
+          <p className="small muted">
+            This wallet lives only in this browser{inTelegram ? " and your Telegram cloud storage" : ""}. To keep it on another device, or to open it in Phantom
+            (Import private key), save the private key below. Anyone with this key controls the wallet. Devnet only: never send real funds to it.
+          </p>
+          <div className="row">
+            <button className="btn small" onClick={() => setShowSecret((v) => !v)}>{showSecret ? "Hide private key" : "Show private key"}</button>
+            {secret && <button className="btn small" onClick={() => void navigator.clipboard.writeText(secret).then(() => success("Private key copied."))}>Copy key</button>}
+          </div>
+          {secret && <p className="secret-box mono">{secret}</p>}
+          <details>
+            <summary className="small">Remove this wallet from this browser</summary>
+            <p className="small muted">Back up the key first, or the wallet and its balance are gone for good.</p>
+            <button className="btn small danger" onClick={() => { if (confirm("Remove this wallet from this browser? Back up the private key first if you want to keep it.")) forgetBurner(); }}>
+              Remove wallet
+            </button>
+          </details>
+        </section>
+      )}
+
+      {kind !== "external" && (
+        <details className="card">
+          <summary><b>{kind === "burner" ? "Use a different wallet key" : "Restore a wallet"}</b></summary>
+          <p className="small muted">Paste a Solana private key, from a Backr backup or exported from Phantom. It's saved in this browser only.</p>
+          <form
+            className="row"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (kind === "burner" && !confirm("Replace the wallet in this browser? Back up its private key first.")) return;
               try {
-                await api.faucet(address);
-                setMsg(null);
-                success("Test USDC added.");
-                void qc.invalidateQueries({ queryKey: ["wallet"] });
-              } catch (e) {
-                setMsg((e as Error).message);
+                importBurner(restore);
+                setRestore("");
+                setRestoreError(null);
+              } catch (err) {
+                setRestoreError((err as Error).message);
               }
             }}
           >
-            Get test USDC
-          </button>
-        )}
-        {!inTelegram && <WalletMultiButton />}
-      </div>
-      {msg && <p className="small">{msg}</p>}
-      {kind === "burner" && (
-        <section className="card">
-          <p className="small muted">
-            Burner keys live in this browser{inTelegram ? " and your Telegram cloud storage" : ""}. Devnet only. Never send real funds to
-            it.
-          </p>
-          <div className="row">
-            <button className="btn small" onClick={() => setShowSecret((s) => !s)}>
-              {showSecret ? "Hide" : "Export"} secret key
-            </button>
-            <button
-              className="btn small danger"
-              onClick={() => {
-                if (confirm("Forget this burner wallet? Export the key first if you want to keep it.")) forgetBurner();
-              }}
-            >
-              Forget wallet
-            </button>
-          </div>
-          {showSecret && <pre className="code small">{burnerSecret()}</pre>}
-        </section>
+            <label className="field" style={{ flex: 1, minWidth: 200, margin: 0 }}><span className="sr-only">Private key</span><input type="password" autoComplete="off" placeholder="Private key" value={restore} onChange={(e) => setRestore(e.target.value)} /></label>
+            <button className="btn" disabled={!restore.trim()}>Restore</button>
+          </form>
+          {restoreError && <p className="small err">{restoreError}</p>}
+        </details>
       )}
     </div>
   );

@@ -54,7 +54,7 @@ export class ChainService implements OnModuleInit {
       !existsSync(config.keeperKeypair) && `KEEPER_KEYPAIR (${config.keeperKeypair})`,
       !existsSync(config.idlPath) && `IDL (${config.idlPath})`,
     ].filter(Boolean);
-    if (missing.length) throw new Error(`CHAIN_MODE=solana needs: ${missing.join(", ")} — see docs/SOLANA_HANDOFF.md`);
+    if (missing.length) throw new Error(`CHAIN_MODE=solana needs: ${missing.join(", ")} — see "Solana program" in README.md`);
     this.conn = new Connection(config.rpcUrl, "confirmed");
     this.keeper = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(readFileSync(config.keeperKeypair, "utf8"))));
     this.admin = existsSync(config.adminKeypair)

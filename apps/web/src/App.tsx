@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { useConfig, useLiveUpdates } from "./api";
-import { WalletChip } from "./components/ui";
+import { WalletMenu } from "./components/WalletMenu";
 import { Landing } from "./pages/Landing";
 import { FaqPage } from "./pages/Faq";
 import { GroupJoiner, LinkRedirect, useGroup } from "./group";
@@ -83,7 +83,7 @@ export function App() {
           <button className="theme-toggle" type="button" onClick={toggleTheme} aria-label={`Switch to ${theme === "light" ? "dark" : "light"} theme`} title={`Switch to ${theme === "light" ? "dark" : "light"} theme`} aria-pressed={theme === "dark"}>
             {theme === "light" ? <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 15.2A8.4 8.4 0 0 1 8.8 3.5 8.5 8.5 0 1 0 20.5 15.2Z" /></svg> : <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" /></svg>}
           </button>
-          <WalletChip />
+          <WalletMenu />
         </div>
       </header>
       <div className="browse-strip" aria-label="Commitment categories">

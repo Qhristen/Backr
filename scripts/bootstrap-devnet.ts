@@ -1,5 +1,5 @@
 /**
- * One-time devnet setup AFTER the program is deployed (docs/SOLANA_HANDOFF.md):
+ * One-time devnet setup AFTER the program is deployed (see "Solana program" in README.md):
  *  1. creates keypairs in ./keys (admin, keeper, fair-value) if missing
  *  2. airdrops devnet SOL to admin + keeper (falls back to instructions if rate-limited)
  *  3. creates the test-USDC mint (6 decimals, mint authority = keeper, so the API faucet can mint)

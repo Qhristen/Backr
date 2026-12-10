@@ -152,6 +152,7 @@ export function Landing() {
           <div className="lp-nav-links">
             <a className="lp-nav-link" href="#markets">Markets</a>
             <a className="lp-nav-link" href="#faq">Questions</a>
+            <Link className="lp-nav-link" to="/agents">Agents</Link>
             <Link className="lp-nav-link" to="/markets">Open the app</Link>
           </div>
           <Link className="lp-btn lp-btn-sm" to="/create">{CTA}</Link>

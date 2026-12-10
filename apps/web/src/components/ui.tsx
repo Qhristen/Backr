@@ -97,17 +97,6 @@ export function ActivityFeed({ marketNonce, marketId, limit = 25 }: { marketNonc
   );
 }
 
-export function WalletChip() {
-  const { address, kind } = useBackrWallet();
-  const { data } = useWalletInfo(address ?? undefined);
-  if (!address) return <Link to="/wallet" className="wallet-chip">Connect wallet</Link>;
-  return (
-    <Link to="/wallet" className="wallet-chip">
-      <span className="wallet-balance">${formatUsdc(data?.usdc ?? 0)}</span><span className="wallet-address">{kind === "burner" ? "Browser" : "Wallet"} {address.slice(0, 4)}…{address.slice(-4)}</span>
-    </Link>
-  );
-}
-
 export function usd(base: number) {
   return `${base < 0 ? "−" : ""}$${formatUsdc(Math.abs(base))}`;
 }

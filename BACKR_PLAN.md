@@ -34,4 +34,4 @@ The API checks that creators cannot buy NO in their own market and applies walle
 
 Before a trustless release, add creator identity and its trading restriction to the program, along with creator stake and dispute bond escrow. The build also needs a production moderation process and fiat payment provider before use with real funds.
 
-Build and local run instructions are in [README.md](README.md). The Solana build and deployment steps are in [docs/SOLANA_HANDOFF.md](docs/SOLANA_HANDOFF.md).
+Build and local run instructions are in [README.md](README.md). The Solana build and deployment steps are in [README.md](README.md#solana-program).
