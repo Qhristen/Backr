@@ -661,3 +661,15 @@ pre.code.small { white-space: pre-wrap; word-break: break-all; }
 .footer-nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 20px; margin-bottom: 8px; }
 .footer-nav a { font-weight: 500; }
 footer p { margin: 0; }
+
+/* Agents page */
+.agent-prompt h2 { margin-bottom: 12px; }
+.agent-prompt-text { padding: 14px 16px; margin: 0 0 14px; background: var(--surface-soft); border: 1px solid var(--border); border-radius: 9px; font-size: .9rem; overflow-wrap: anywhere; user-select: all; }
+.agent-prompt .row { gap: 8px; margin-bottom: 12px; }
+.agent-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; padding: 0; margin: 16px 0; list-style: none; counter-reset: step; }
+.agent-steps li { counter-increment: step; display: flex; flex-direction: column; gap: 8px; }
+.agent-steps li b::before { content: counter(step) ". "; color: var(--accent); }
+.agent-steps p { margin: 0; color: var(--text-2); }
+.agent-steps code { margin-top: auto; font-size: .78rem; color: var(--text-2); }
+.agents-page > section { margin-bottom: 16px; }
+@media (max-width: 720px) { .agent-steps { grid-template-columns: 1fr; } }

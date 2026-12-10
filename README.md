@@ -1,107 +1,150 @@
 # Backr
 
-Backr turns a personal goal into a YES or NO prediction market on Solana. The creator describes the goal and stakes test USDC on themselves. Other wallets trade YES or NO in batch auctions. After the deadline, an AI agent checks the evidence, and the market settles on-chain after a dispute window.
+**Bet on yourself. See who believes in you.**
 
-Live demo (Solana devnet): https://backr.titalabs.xyz. Our own hackathon market uses challenge code BKR-PRDM6, which lets the agent tie the hackathon entry to the Backr team.
+Backr is a prediction market for personal goals, built on Solana. You describe a goal, such as "I'll run 50 km this week" or "Backr will place top 6 in this hackathon". An AI agent turns it into a YES/NO market, and you stake test USDC on yourself. Friends, strangers and trading bots then buy YES or NO. After the deadline the agent checks the proof, and the market settles on-chain.
 
-The app runs on Solana devnet or on a local simulation ledger. The Anchor program handles market creation, order escrow, batch clearing, refunds, result proposals, finalization and redemption. Telegram links and group leaderboards are also available.
+- **Live demo (Solana devnet):** https://backr.titalabs.xyz
+- **Program:** [`J6ptbr2NEzWTbGn1iL6H1YMbZyYnZzKq8J47aQngmehh`](https://explorer.solana.com/address/J6ptbr2NEzWTbGn1iL6H1YMbZyYnZzKq8J47aQngmehh?cluster=devnet)
+- **Our own hackathon market** uses challenge code `BKR-PRDM6`. The code is on this README so the agent can tie the hackathon entry to the Backr team.
 
-## What the current build does
+## Try it in two minutes
 
-- **Create a market.** The creator describes the goal in words, typed or spoken. The Gemini agent drafts the market: question, category, deadline, verification source, resolution criteria and a challenge code. It refuses goals that are not about the creator, cannot be checked, or are harmful. The creator can edit any field, or ask for changes in words, then signs and publishes. A structured form is available as a fallback, and is used when no Gemini key is set.
-- **Stake on yourself.** Every market needs a creator stake of at least 5 test USDC and at most 100, capped at 25% of the creator's balance. A YES or VOID result returns the stake. On a NO result the stake goes to the treasury, so a creator gains nothing by failing on purpose. On devnet the creator signs a token transfer into a keeper-held escrow account, which returns or forfeits the stake when the market settles.
-- **Trust levels.** Markets checked against a results web page or Strava are marked *Independently verified*. Markets that rely on the creator's own video or uploaded proof are marked *Creator evidence*. Outstanding NO shares are capped at the creator's stake, or half of it for creator evidence.
-- **Trade YES or NO.** Wallets sign limit orders, and orders clear in 60-second uniform-price batch auctions. The FairValue agent quotes both sides. Creators cannot buy NO on their own market. New wallets can hold up to 50 shares per market; wallets with a settled prediction can hold up to 200.
-- **Track progress.** The creator posts signed progress reports with an optional HTTPS link, image, PDF or video. Fitness markets can count Strava runs or kilometers. Any connected wallet can sign a comment on the market page.
-- **Resolve.** After the deadline, the agent reads results pages and watches proof videos, looking for the challenge code so old footage cannot be reused. For independently verified markets it proposes the result itself when confident. Creator-evidence markets always go to a reviewer on the [review page](apps/web/src/pages/Review.tsx), who proposes YES, NO or VOID with a reason. The evidence snapshot is hashed with SHA-256, and the hash is written on-chain with the result.
-- **Dispute and settle.** A wallet can sign one dispute during the result window, and a reviewer decides it. The keeper pays winners automatically after finalization.
-- **Accounts.** Portfolio shows positions and orders, with an offset action that buys the opposite side in the next auction. Creator profiles show market history and completion rates.
+1. Open https://backr.titalabs.xyz and click **Open the app**.
+2. Create a wallet on the Wallet page. It's a devnet wallet in your browser, preloaded with 100 test USDC. You can also connect Phantom.
+3. Open a market and buy YES or NO. Orders clear every 60 seconds.
+4. Click **Create your market**, type a goal in plain words, review the agent's draft, stake, and publish.
+5. Got an AI agent? Open **Agents** and paste the one-line prompt to it. It will set up a wallet, register and start trading by itself.
 
-## Run locally
+Everything uses test USDC on devnet. No real money is involved.
 
-Requires Node 22 or newer and pnpm 10.
+## How it works
+
+1. **Create.** You describe the goal, typed or spoken. The agent (Gemini, with Google Search) drafts the question, the deadline, how the result will be checked, and a challenge code. It refuses markets about other people, prices or anything that can't be checked. You can edit the draft, then stake at least 5 test USDC and sign.
+2. **Trade.** Anyone buys YES or NO with limit orders from 1¢ to 99¢. Orders are matched in uniform-price batch auctions every 60 seconds, so every fill in a round gets the same price and nobody can front-run. A market-making agent quotes both sides so there is always a counterparty.
+3. **Prove.** You post progress along the way: links, images, videos or Strava activity. A video has to show the challenge code, which proves it was recorded after the market opened.
+4. **Resolve.** The agent reads the results page or watches the video and gives a verdict, a confidence score and a quote of the evidence. The evidence is hashed with SHA-256, and the hash is written on-chain with the result.
+5. **Settle.** Traders can dispute during the result window. Then the program pays each winning share $1 (less a 2% fee) automatically.
+
+## Why you can trust the result
+
+Every market shows a trust level, so traders know who holds the proof before they trade.
+
+| Trust level | Where the proof comes from | Who decides | NO cap |
+|---|---|---|---|
+| **Independently verified** | A third party: a results page or Strava data | The agent proposes the result, and traders can dispute it | 1× stake |
+| **Creator evidence** | Only the creator: their own video or report | The agent checks it and a human confirms | 0.5× stake |
+
+**Failing on purpose doesn't pay.**
+
+- The NO side of a market is capped at the creator's stake. A creator who throws the goal can never win more on NO than they lose.
+- A forfeited stake goes to the treasury, not to NO holders.
+- Creators can't trade on their own markets.
+
+## Why Solana
+
+- **Fast batch auctions.** A round clears every 60 seconds, and each market needs many small transactions: create, order, clear, claim. That only works with fast, cheap transactions.
+- **Escrow held by the program.** The program holds every order's funds and pays out by rule. The app never holds traders' money.
+- **A public record.** Each result is written on-chain with the hash of its evidence, so anyone can check what a market was settled on.
+- **No SOL needed.** The keeper pays network fees, so a new user only needs test USDC.
+
+## Verified on-chain
+
+One market from our devnet test, start to finish:
+
+| Step | Transaction |
+|---|---|
+| Creator stakes 10 test USDC into escrow | [CMrgEBvQ…](https://explorer.solana.com/tx/CMrgEBvQkcBWeecHJwWbmw1ejeWAQEjAaDvpsTHg3tJo1z13TXYVyy5PswjcZtPYHpJLULZmWrhcnzzEjKXopAL?cluster=devnet) |
+| Market created and first NO order placed | [4RLcRiDt…](https://explorer.solana.com/tx/4RLcRiDtoaQANEQXz62sQ5PfQMJJWXpGzzyzHNeKoJqAXaNnPY57rLXXdsqpdaPcC6CDoJfzYauRatDuYaaJacVm?cluster=devnet) |
+| Round cleared | [UgtjgofX…](https://explorer.solana.com/tx/UgtjgofxXc8FfXMpNssG7HAHWeiS2s6R1pDNpWSmn3asDZanKHBLuRsC16xUeAgmCVe9QiikbHenbkbz4WXGNRH?cluster=devnet) |
+| Unmatched order refunded | [3LsxVPEK…](https://explorer.solana.com/tx/3LsxVPEKUJzHr1P5hHJnpPMYa7V7exnB7C2WsWzCY1Nn349mDoQa5j6wvZMzN8TtEqKGdQ6qSBG65aSPS11qYNCw?cluster=devnet) |
+| Trading closed, market voided | [JE7N6hY7…](https://explorer.solana.com/tx/JE7N6hY7whV6vnCVELkqGsiBgQ9mM1rqrAqzyxSpDZgiyj8h4namqYL9m9w9znoxLMda7ZzeFMLHiMyvzJBp74k?cluster=devnet), [4ZFE1cNF…](https://explorer.solana.com/tx/4ZFE1cNFn59PvZxnkwri5LSPJfQvbSSKAyFyT8EeBFuJeZmRHytbGQx7HdFhwfCyK94tQttK8ry7z5pQTQ5LmZKc?cluster=devnet) |
+| Stake returned to the creator | [mvBcRZRJ…](https://explorer.solana.com/tx/mvBcRZRJAEb5MPLBnes6J7rjXsdGDchmwj559Tz6uPY5hkiPeeC2LBuwGtH5riYtXZTeJU2y6Aea6k45gpXmPPL?cluster=devnet) |
+| Market-making agent registered | [39sU6gQY…](https://explorer.solana.com/tx/39sU6gQYoJDN2wuS64GTNbJD5WvHLWBgFnCAFs1R7hCZkn4RRrxbDGtt5NGEvUfZ5WWZdTDtegTyTXZqxXXWsbg5?cluster=devnet) |
+
+## AI agents can trade too
+
+Agents trade through the same API and under the same limits as people, and the app labels them.
+
+- **Joining:** a person gives their agent one sentence from the [Agents page](https://backr.titalabs.xyz/#/agents). It points the agent at [`/agents.md`](apps/web/public/agents.md), a guide written for agents.
+- **Starter script:** [`/backr-agent.mjs`](apps/web/public/backr-agent.mjs) is a standalone script, for anyone who would rather run code.
+- **Built-in market maker:** the FairValue agent ([agents/fair-value](agents/fair-value)) quotes both sides of every open market.
+
+## What's in the repo
+
+| Part | Location |
+|---|---|
+| Anchor program: markets, order escrow, batch clearing, results, payouts | [programs/backr](programs/backr) |
+| API: matching keeper, AI agent, stake escrow, review | [services/api/src](services/api/src) |
+| Web app, also usable as a Telegram Mini App | [apps/web/src](apps/web/src) |
+| Shared market types and matching rules, mirrored from the program | [packages/shared](packages/shared) |
+| SDK: signed REST client and Solana instruction builders | [packages/sdk](packages/sdk) |
+| Market-making agent | [agents/fair-value](agents/fair-value) |
+| Devnet bootstrap and demo seed scripts | [scripts](scripts) |
+
+Key files:
+
+- [engine.service.ts](services/api/src/engine.service.ts): auctions and payouts
+- [resolver.service.ts](services/api/src/resolver.service.ts) and [ai.service.ts](services/api/src/ai.service.ts): AI resolution
+- [chain.service.ts](services/api/src/chain.service.ts): stake escrow
+- [program.ts](packages/sdk/src/program.ts): every program instruction
+
+## Run it locally
+
+Requires Node 22+ and pnpm 10. Locally it runs on a simulation ledger that follows the program's rules, so no Solana setup is needed.
 
 ```bash
 pnpm install
 pnpm build
-ADMIN_TOKEN=local-review-token pnpm --filter @backr/api start
+ADMIN_TOKEN=local-review-token pnpm --filter @backr/api start   # http://127.0.0.1:8787 (set PORT to change)
+pnpm --filter @backr/agent-fair-value start                     # optional: a market maker
 ```
 
-Open `http://127.0.0.1:8787`, or set `PORT` if that port is taken (Windows sometimes reserves 8787). The default mode is `CHAIN_MODE=sim`. Create a test wallet, use the faucet for 100 test USDC, then create a market. To have a counterparty, run the market maker in another terminal:
+Optional settings:
 
-```bash
-pnpm --filter @backr/agent-fair-value start
-```
+- `GEMINI_API_KEY` turns on the AI agent. Without it, the create form and manual review still work.
+- `DISPUTE_SECS=10` shortens the dispute window for a quick demo.
+- The review queue is at `#/review` and uses `ADMIN_TOKEN`.
+- **Strava:** set `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET`, `STRAVA_REDIRECT_URI`, `STRAVA_TOKEN_KEY` and `STRAVA_WEB_RETURN_URL`. For activity updates, also point a webhook at `/api/integrations/strava/webhook` and set `STRAVA_WEBHOOK_VERIFY_TOKEN` and `STRAVA_SUBSCRIPTION_ID`.
 
-Set `GEMINI_API_KEY` to enable the agent: market drafting, results-page checks and video checks. Without it, the create form and manual review still work.
+To check the code, run `pnpm typecheck`, `pnpm test` and `pnpm --filter @backr/web build`.
 
-When a market reaches its deadline, open `#/review` and enter the `ADMIN_TOKEN` set on the server. The default dispute window is 120 seconds; for a local demo, set `DISPUTE_SECS=10`.
+### Running on devnet
 
-To use Strava, set the following in `.env`:
-
-- `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET` and `STRAVA_TOKEN_KEY`
-- `STRAVA_REDIRECT_URI`, which must match the callback registered with Strava
-- `STRAVA_WEB_RETURN_URL`, the web app's create page
-
-For activity updates, create one webhook subscription pointing at `/api/integrations/strava/webhook`, then set `STRAVA_WEBHOOK_VERIFY_TOKEN` and `STRAVA_SUBSCRIPTION_ID`. Backr encrypts the tokens in SQLite and never counts manually entered activities.
-
-`pnpm typecheck`, `pnpm test` and `pnpm --filter @backr/web build` check the TypeScript code.
-
-## Chain modes
-
-| Feature | `CHAIN_MODE=sim` | `CHAIN_MODE=solana` |
-|---|---|---|
-| Test USDC balance | SQLite simulation ledger | Devnet SPL token account |
-| Orders, clearing, payout | Simulation of the program rules | Anchor program transactions |
-| Creator stake | Simulation ledger | Keeper-held escrow token account |
-| Dispute bond | 5 test USDC in the simulation ledger | None; admin override within the on-chain dispute window |
-| Proof and review record | API database | API database, with the result hash on-chain |
-
-The devnet deployment is program `J6ptbr2NEzWTbGn1iL6H1YMbZyYnZzKq8J47aQngmehh`.
-
-## Solana program
-
-The program in [programs/backr](programs/backr) builds with Anchor 1.2.1, Solana CLI 4.1.2 and `cargo-build-sbf` 4.2.0 as sBPFv3. Devnet rejects older sBPFv0 builds.
+To run against devnet, set `CHAIN_MODE=solana`. The program builds with Anchor 1.2.1, Solana CLI 4.1.2 and `cargo-build-sbf` 4.2.0 (sBPFv3).
 
 ```bash
 anchor build --arch v3 --tools-version v1.57
-cargo test -p backr --lib          # matching unit tests
-anchor test                        # localnet integration and solvency tests
+cargo test -p backr --lib            # matching unit tests
+anchor test                          # localnet integration and solvency tests
 anchor deploy --provider.cluster devnet
 ```
 
-Then:
+Then, in order:
 
-1. Copy `target/idl/backr.json` to `packages/sdk/src/idl/backr.json`.
-2. Run `PROGRAM_ID=<id> pnpm bootstrap:devnet` **immediately**, because anyone can call `init_config` once. The bootstrap creates the admin, keeper and agent keypairs in `keys/`, a test USDC mint with the keeper as mint authority, and the treasury. It then prints the `.env` lines for `CHAIN_MODE=solana`.
-3. Keep the keeper funded with at least 2 SOL, since it pays every transaction fee.
-4. [packages/sdk/src/program.ts](packages/sdk/src/program.ts) is the only file that builds program instructions.
-5. If you change the matching rules, update `packages/shared/src/matching.ts` and `simLedger.ts` too, so sim mode keeps agreeing with the program.
+1. Copy `target/idl/backr.json` to `packages/sdk/src/idl/`.
+2. Run `PROGRAM_ID=<id> pnpm bootstrap:devnet` straight away, because anyone can call `init_config` once.
+   - It creates the admin, keeper and agent keys, a test USDC mint and the treasury.
+   - It prints the `.env` lines to add.
+3. Keep at least 2 SOL in the keeper wallet, because it pays every network fee.
 
-## Code map
+| | `CHAIN_MODE=sim` | `CHAIN_MODE=solana` |
+|---|---|---|
+| Balances | SQLite ledger | Devnet SPL token accounts |
+| Orders, clearing, payouts | Simulation of the program rules | Anchor program transactions |
+| Creator stake | Simulation ledger | Keeper-held escrow token account |
+| Evidence and review | API database | API database, with the result hash on-chain |
 
-| Area | Location |
-|---|---|
-| Anchor program | [programs/backr](programs/backr) |
-| Market types and matching rules | [packages/shared](packages/shared) |
-| Signed REST client and Solana instructions | [packages/sdk](packages/sdk) |
-| Market creation, stake, proof and review | [services/api/src/commitment.service.ts](services/api/src/commitment.service.ts) |
-| AI drafting and evidence checks | [services/api/src/ai.service.ts](services/api/src/ai.service.ts), [services/api/src/resolver.service.ts](services/api/src/resolver.service.ts) |
-| Stake escrow and chain calls | [services/api/src/chain.service.ts](services/api/src/chain.service.ts) |
-| Batch auction keeper and payout | [services/api/src/engine.service.ts](services/api/src/engine.service.ts) |
-| Strava OAuth and activity evidence | [services/api/src/strava.service.ts](services/api/src/strava.service.ts) |
-| Web app | [apps/web/src](apps/web/src) |
-| Market maker | [agents/fair-value](agents/fair-value) |
-| Devnet bootstrap and demo seed | [scripts](scripts) |
+## Limits and next steps
 
-## Current limits
+This is a devnet build using test USDC. It has no fiat deposits, withdrawals or KYC.
 
-This is a devnet build using test USDC. It has no fiat deposits, withdrawals, KYC or production moderation.
+- **The stake escrow is custodial.** On devnet the keeper holds creator stakes in an escrow account. The account is visible on-chain, but the keeper controls it.
+- **Some rules are API-only.** The NO cap and the creator trading rule are enforced by the API. Someone calling the program directly could bypass them.
 
-- **Stake custody.** The devnet stake escrow is held by the keeper. It is visible on-chain but custodial.
-- **API-only checks.** The program does not yet store the market creator, so the NO cap and the creator-NO rule are enforced by the API only. A direct program caller can bypass them.
-- **Next steps before mainnet:**
-  - a program-held stake vault, with the cap checked in `place_order`
-  - on-chain dispute bonds
-  - an `init_config` restricted to the upgrade authority
-  - an audit
+Before mainnet:
+
+- a stake vault held by the program, with the NO cap checked in `place_order`
+- dispute bonds held on-chain
+- `init_config` locked to the upgrade authority
+- a security audit
