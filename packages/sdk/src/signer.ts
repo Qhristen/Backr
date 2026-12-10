@@ -55,8 +55,26 @@ export class KeypairSigner implements BackrSigner {
     return new KeypairSigner(Keypair.fromSecretKey(Uint8Array.from(secret)));
   }
 
+  /** Restore from a base58 private key (as Phantom and Solflare export it) or a JSON byte array. */
+  static fromString(input: string): KeypairSigner {
+    const t = input.trim();
+    let bytes: Uint8Array;
+    try {
+      bytes = t.startsWith("[") ? Uint8Array.from(JSON.parse(t)) : bs58.decode(t);
+    } catch {
+      throw new Error("That doesn't look like a Solana private key.");
+    }
+    if (bytes.length !== 64) throw new Error("That doesn't look like a Solana private key.");
+    return new KeypairSigner(Keypair.fromSecretKey(bytes));
+  }
+
   secretKey(): number[] {
     return Array.from(this.keypair.secretKey);
+  }
+
+  /** base58 private key, importable in Phantom and Solflare */
+  secretBase58(): string {
+    return bs58.encode(this.keypair.secretKey);
   }
 }
 

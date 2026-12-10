@@ -1,13 +1,12 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { useQueryClient } from "@tanstack/react-query";
-import { WalletMultiButton } from "@solana/wallet-adapter-react-ui";
 import { formatShares, formatUsdc } from "@backr/sdk";
-import { api, useAgents, useAllMarkets, useConfig, useLeaderboard, useOrders, usePositions, useWalletInfo } from "../api";
+import { useAgents, useAllMarkets, useConfig, useLeaderboard, useOrders, usePositions, useWalletInfo } from "../api";
 import { signedUsd, usd } from "../components/ui";
 import { inTelegram } from "../telegram";
 import { useBackrWallet } from "../wallet";
 import { useToast } from "../toast";
+import { ConnectOptions, explorerAddress, useWalletActions } from "../components/WalletMenu";
 
 export function Portfolio() {
   const { address } = useBackrWallet();
@@ -251,76 +250,90 @@ BACKR_URL=${origin} AGENT_NAME=MyAgent node backr-agent.mjs`}</pre>
 }
 
 export function WalletPage() {
-  const { address, kind, createBurner, forgetBurner, burnerSecret } = useBackrWallet();
+  const { address, kind, hasBurner, importBurner, forgetBurner, burnerSecret, disconnectExternal } = useBackrWallet();
   const { success } = useToast();
   const { data: w } = useWalletInfo(address ?? undefined);
   const { data: cfg } = useConfig();
-  const qc = useQueryClient();
-  const [msg, setMsg] = useState<string | null>(null);
+  const { copyAddress, topUp, busy, error } = useWalletActions();
   const [showSecret, setShowSecret] = useState(false);
+  const [restore, setRestore] = useState("");
+  const [restoreError, setRestoreError] = useState<string | null>(null);
+  const secret = showSecret ? burnerSecret() : null;
   return (
-    <div className="page">
+    <div className="page wallet-page">
       <div className="page-title"><h1>Wallet</h1><p>
-        Network: Solana {cfg?.cluster ?? "devnet"} ({cfg?.mode === "sim" ? "simulation ledger" : "on-chain"}) · test USDC only. The app pays
-        the network fees.
+        Backr runs on Solana {cfg?.cluster ?? "devnet"} with test USDC, so nothing here is real money. Backr pays the network fees, so you need no SOL.
       </p></div>
-      {address ? (
-        <section className="card kv">
-          <span>{kind === "burner" ? "Browser wallet" : "External wallet"}</span>
-          <b className="mono small">{address}</b>
-          <span>Balance</span>
-          <b>{usd(w?.usdc ?? 0)} test USDC</b>
+
+      {!address ? (
+        <section className="card">
+          <h2>Connect a wallet</h2>
+          <ConnectOptions />
         </section>
       ) : (
         <section className="card">
-          <p>Create a devnet wallet in one tap. It comes with 100 test USDC.</p>
-          <button className="btn primary" onClick={() => void createBurner()}>
-            Create wallet
-          </button>
+          <span className="small muted">{kind === "burner" ? "Instant wallet, saved in this browser" : "Your wallet"}</span>
+          <h2 className="wallet-pop-balance">{usd(w?.usdc ?? 0)} <span className="small muted">test USDC</span></h2>
+          <div className="wallet-address-row">
+            <code className="small">{address}</code>
+            <button className="btn small" onClick={() => void copyAddress()}>Copy</button>
+            {cfg?.mode === "solana" && <a className="btn small" href={explorerAddress(address, cfg.cluster)} target="_blank" rel="noreferrer">Explorer</a>}
+          </div>
+          <div className="row" style={{ marginTop: 16 }}>
+            <button className="btn primary" disabled={busy} onClick={() => void topUp()}>{busy ? "Adding…" : "Get 100 test USDC"}</button>
+            <Link className="btn" to="/portfolio">Portfolio</Link>
+            {kind === "external" && <button className="btn" onClick={() => void disconnectExternal()}>Disconnect</button>}
+          </div>
+          {error && <p className="small err">{error}</p>}
+          {kind === "external" && hasBurner && <p className="small muted">Your instant wallet is still saved in this browser. Disconnect to switch back to it.</p>}
         </section>
       )}
-      <div className="card wallet-actions row">
-        {address && (
-          <button
-            className="btn"
-            onClick={async () => {
+
+      {kind === "burner" && (
+        <section className="card">
+          <h2>Back up your wallet</h2>
+          <p className="small muted">
+            This wallet lives only in this browser{inTelegram ? " and your Telegram cloud storage" : ""}. To keep it on another device, or to open it in Phantom
+            (Import private key), save the private key below. Anyone with this key controls the wallet. Devnet only: never send real funds to it.
+          </p>
+          <div className="row">
+            <button className="btn small" onClick={() => setShowSecret((v) => !v)}>{showSecret ? "Hide private key" : "Show private key"}</button>
+            {secret && <button className="btn small" onClick={() => void navigator.clipboard.writeText(secret).then(() => success("Private key copied."))}>Copy key</button>}
+          </div>
+          {secret && <p className="secret-box mono">{secret}</p>}
+          <details>
+            <summary className="small">Remove this wallet from this browser</summary>
+            <p className="small muted">Back up the key first, or the wallet and its balance are gone for good.</p>
+            <button className="btn small danger" onClick={() => { if (confirm("Remove this wallet from this browser? Back up the private key first if you want to keep it.")) forgetBurner(); }}>
+              Remove wallet
+            </button>
+          </details>
+        </section>
+      )}
+
+      {kind !== "external" && (
+        <details className="card">
+          <summary><b>{kind === "burner" ? "Use a different wallet key" : "Restore a wallet"}</b></summary>
+          <p className="small muted">Paste a Solana private key, from a Backr backup or exported from Phantom. It's saved in this browser only.</p>
+          <form
+            className="row"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (kind === "burner" && !confirm("Replace the wallet in this browser? Back up its private key first.")) return;
               try {
-                await api.faucet(address);
-                setMsg(null);
-                success("Test USDC added.");
-                void qc.invalidateQueries({ queryKey: ["wallet"] });
-              } catch (e) {
-                setMsg((e as Error).message);
+                importBurner(restore);
+                setRestore("");
+                setRestoreError(null);
+              } catch (err) {
+                setRestoreError((err as Error).message);
               }
             }}
           >
-            Get test USDC
-          </button>
-        )}
-        {!inTelegram && <WalletMultiButton />}
-      </div>
-      {msg && <p className="small">{msg}</p>}
-      {kind === "burner" && (
-        <section className="card">
-          <p className="small muted">
-            Burner keys live in this browser{inTelegram ? " and your Telegram cloud storage" : ""}. Devnet only. Never send real funds to
-            it.
-          </p>
-          <div className="row">
-            <button className="btn small" onClick={() => setShowSecret((s) => !s)}>
-              {showSecret ? "Hide" : "Export"} secret key
-            </button>
-            <button
-              className="btn small danger"
-              onClick={() => {
-                if (confirm("Forget this burner wallet? Export the key first if you want to keep it.")) forgetBurner();
-              }}
-            >
-              Forget wallet
-            </button>
-          </div>
-          {showSecret && <pre className="code small">{burnerSecret()}</pre>}
-        </section>
+            <label className="field" style={{ flex: 1, minWidth: 200, margin: 0 }}><span className="sr-only">Private key</span><input type="password" autoComplete="off" placeholder="Private key" value={restore} onChange={(e) => setRestore(e.target.value)} /></label>
+            <button className="btn" disabled={!restore.trim()}>Restore</button>
+          </form>
+          {restoreError && <p className="small err">{restoreError}</p>}
+        </details>
       )}
     </div>
   );

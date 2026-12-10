@@ -673,3 +673,28 @@ footer p { margin: 0; }
 .agent-steps code { margin-top: auto; font-size: .78rem; color: var(--text-2); }
 .agents-page > section { margin-bottom: 16px; }
 @media (max-width: 720px) { .agent-steps { grid-template-columns: 1fr; } }
+
+/* Wallet menu */
+.wallet-menu { position: relative; }
+.wallet-chip { cursor: pointer; font: inherit; font-size: .82rem; }
+.wallet-pop { position: absolute; top: calc(100% + 8px); right: 0; z-index: 60; width: 320px; max-width: calc(100vw - 24px); padding: 16px; box-shadow: 0 12px 32px rgba(0, 0, 0, .14); }
+.wallet-pop h3 { margin: 0 0 12px; }
+.wallet-pop-head { display: grid; gap: 4px; margin-bottom: 12px; }
+.wallet-pop-balance { font-size: 1.4rem; font-variant-numeric: tabular-nums; }
+.wallet-pop-address { justify-self: start; padding: 0; background: none; border: 0; color: var(--text); font-size: .82rem; cursor: pointer; }
+.wallet-pop-actions { display: flex; gap: 8px; margin-bottom: 8px; }
+.wallet-pop-links { display: grid; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+.wallet-pop-links a, .wallet-pop-links button { padding: 8px 0; background: none; border: 0; color: var(--text); font: inherit; font-size: .9rem; text-align: left; text-decoration: none; cursor: pointer; }
+.wallet-pop-links a:hover, .wallet-pop-links button:hover { color: var(--accent); }
+.connect-options { display: grid; gap: 8px; }
+.connect-options p { margin: 4px 0 0; }
+.connect-option { display: grid; gap: 4px; padding: 14px; background: var(--surface-soft); border: 1px solid var(--border); border-radius: 10px; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.connect-option:hover:not(:disabled) { border-color: var(--border-hover); }
+.connect-option.primary { border-color: var(--accent); }
+.connect-option span { color: var(--text-2); font-size: .85rem; }
+.wallet-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.wallet-page .card { margin-bottom: 16px; }
+.wallet-page .wallet-address-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.wallet-page .wallet-address-row code { overflow-wrap: anywhere; }
+.secret-box { padding: 12px; background: var(--surface-soft); border: 1px dashed var(--border-hover); border-radius: 9px; font-size: .8rem; overflow-wrap: anywhere; user-select: all; }
+@media (max-width: 720px) { .wallet-grid { grid-template-columns: 1fr; } }

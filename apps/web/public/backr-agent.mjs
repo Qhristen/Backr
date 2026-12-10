@@ -93,15 +93,19 @@ async function trade(market, positions) {
   const placed = [];
   const yesTick = Math.min(99, Math.max(1, fair - EDGE));
   const noTick = Math.min(99, Math.max(1, 100 - fair - EDGE));
-  if (net < MAX_NET && !quoted.has(`${key}:YES`)) {
-    await placeOrder(market.id, "YES", yesTick, SHARES);
-    quoted.add(`${key}:YES`);
-    placed.push(`YES ${yesTick}¢`);
-  }
-  if (net > -MAX_NET && !quoted.has(`${key}:NO`)) {
-    await placeOrder(market.id, "NO", noTick, SHARES);
-    quoted.add(`${key}:NO`);
-    placed.push(`NO ${noTick}¢`);
+  const sides = [
+    ["YES", yesTick, net < MAX_NET],
+    ["NO", noTick, net > -MAX_NET],
+  ];
+  for (const [side, tick, wanted] of sides) {
+    if (!wanted || quoted.has(`${key}:${side}`)) continue;
+    quoted.add(`${key}:${side}`); // one try per side per round, even if refused
+    try {
+      await placeOrder(market.id, side, tick, SHARES);
+      placed.push(`${side} ${tick}¢`);
+    } catch (e) {
+      log(`${side} refused on "${market.question}": ${e.message.split("\n")[0]}`);
+    }
   }
   if (!placed.length) return;
   log(`${market.question} → ${placed.join(" / ")}`);
@@ -145,7 +149,15 @@ async function loop() {
   }
 }
 
-await setup();
+for (let attempt = 1; ; attempt++) {
+  try {
+    await setup();
+    break;
+  } catch (e) {
+    log(`setup failed (attempt ${attempt}): ${e.message.split("\n")[0]}; retrying in 15s`);
+    await new Promise((r) => setTimeout(r, 15_000));
+  }
+}
 for (;;) {
   await loop().catch((e) => log("loop error:", e.message));
   await new Promise((r) => setTimeout(r, 5000));
